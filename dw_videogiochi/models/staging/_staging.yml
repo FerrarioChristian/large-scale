@@ -103,3 +103,67 @@ models:
         description: "Timestamp when price was recorded"
         tests:
           - not_null
+
+  # PostgreSQL operational database staging models
+
+  - name: stg_platforms
+    description: "Staging model for platforms from PostgreSQL"
+    columns:
+      - name: platform_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: platform_name
+        description: "Platform name (Vinted, eBay, Shopify, etc.)"
+        tests:
+          - unique
+          - not_null
+      - name: platform_type
+        description: "MARKETPLACE, DIRECT, or STORE"
+
+  - name: stg_categories
+    description: "Staging model for categories from PostgreSQL"
+    columns:
+      - name: category_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: category_name
+        description: "Category name"
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_customers
+    description: "Staging model for customers from PostgreSQL"
+    columns:
+      - name: customer_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: username
+        description: "Customer username"
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_product_models
+    description: "Staging model for product models from PostgreSQL"
+    columns:
+      - name: product_model_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: product_name
+        description: "Product name"
+        tests:
+          - unique
+          - not_null
+      - name: category_id
+        description: "Foreign key to category"
+        tests:
+          - not_null

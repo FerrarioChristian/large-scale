@@ -19,12 +19,12 @@ all_geographies as (
 )
 
 select
-    row_number() over (order by country_code, city) as geo_id,
+    row_number() over (order by g.country_code, g.city) as geo_id,
     g.country_code,
     coalesce(cc.country_name, g.country_code) as country_name,
     g.city,
     g.postal_code,
-    coalesce(cc.shipping_zone, {{ get_shipping_zone('g.country_code') }}) as shipping_zone,
+    coalesce(cc.shipping_zone, 'EXTRA_EU') as shipping_zone,
     current_timestamp as created_at
 from all_geographies g
 left join {{ ref('country_codes') }} cc on g.country_code = cc.country_code

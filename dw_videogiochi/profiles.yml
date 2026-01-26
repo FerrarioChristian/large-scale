@@ -7,11 +7,23 @@ dw_videogiochi:
       extensions:
         - httpfs
         - postgres_scanner
-      external_root: './data'
+      attach:
+        - path: 'postgresql://postgres:postgre@localhost:5432/gestionale'
+          alias: postgres_db
+          type: postgres
+      settings:
+        max_memory: '4GB'
+        threads: 4
     prod:
       type: duckdb
       path: './warehouse_prod.duckdb'
       extensions:
         - httpfs
         - postgres_scanner
-      external_root: './data'
+      attach:
+        - path: 'postgresql://postgres:postgre@localhost:5432/gestionale'
+          alias: postgres_db
+          type: postgres
+      settings:
+        max_memory: '8GB'
+        threads: 8

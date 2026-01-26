@@ -23,3 +23,18 @@ sources:
         description: "CEX price history (CSV)"
         meta:
           external_location: "read_csv_auto('../sources/cex/price_history.csv')"
+
+  - name: postgres
+    description: "PostgreSQL operational database tables"
+    tables:
+      - name: Platform
+        description: "Sales/purchase platforms"
+
+      - name: Category
+        description: "Product categories"
+
+      - name: ProductModel
+        description: "Product catalog"
+
+      - name: Customer
+        description: "Customer master data"
