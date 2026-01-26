@@ -1,0 +1,17 @@
+dw_videogiochi:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: './warehouse.duckdb'
+      extensions:
+        - httpfs
+        - postgres_scanner
+      external_root: './data'
+    prod:
+      type: duckdb
+      path: './warehouse_prod.duckdb'
+      extensions:
+        - httpfs
+        - postgres_scanner
+      external_root: './data'

@@ -5,14 +5,15 @@ Questo progetto contiene gli script e le query SQL per esportare i dati delle ve
 ## 📁 File Creati
 
 ```
-ids-group/
-├── vinted-sales-export-query.sql          # Query per estrarre le vendite
-├── vinted-purchases-export-query.sql      # Query per estrarre gli acquisti
+warehouse/scripts/vinted-export-scripts/
+├── vinted-sales-export-query.sql          # Query per estrarre le vendite Vinted
+├── vinted-purchases-export-query.sql      # Query per estrarre gli acquisti Vinted
+├── cex-products-export-query.sql          # Query per estrarre i prodotti CEX
+├── cex-price-history-export-query.sql     # Query per estrarre lo storico prezzi CEX
 ├── csv-to-vinted-json.js                  # Script Node.js per convertire sales CSV → JSON
 ├── csv-to-vinted-purchases-json.js        # Script Node.js per convertire purchases CSV → JSON
-├── vinted-export-scripts/
-│   └── package.json                       # Dipendenze per gli script
-└── VINTED-EXPORT-README.md               # Questo file
+├── package.json                            # Dipendenze per gli script
+└── VINTED-EXPORT-README.md                # Questo file
 ```
 
 ## 🚀 Installazione
@@ -99,6 +100,8 @@ Questo creerà un file `vinted-sales.json` con il formato:
           {
             "id": 1000001,
             "title": "Product Name",
+            "productModelId": 42,
+            "cexBoxId": "SPSXBO001234",
             "price": {
               "amount": "25.00",
               "currency_code": "EUR"
@@ -133,6 +136,63 @@ node csv-to-vinted-purchases-json.js vinted-purchases.csv vinted-purchases.json
 
 La struttura JSON è identica a quella delle vendite, ma con `user_side: "buyer"` invece di `"seller"`.
 
+## 🎮 Esportazione dei Dati CEX
+
+### Prodotti CEX
+
+Query per esportare tutti i prodotti CEX attivi:
+
+```bash
+psql -h localhost -U your_user -d your_database \
+  -f cex-products-export-query.sql \
+  -o cex-products.csv \
+  --csv
+```
+
+**Campi esportati:**
+- `product_id`: ID interno del prodotto
+- `box_id`: Codice univoco CEX (es. "SPSXBO001234")
+- `box_name`: Nome del prodotto
+- `category_name`: Categoria CEX
+- `platform_id`: ID piattaforma (riferimento interno)
+- `cash_price`: Prezzo di ritiro in contanti
+- `exchange_price`: Prezzo di ritiro in cambio
+- `sell_price`: Prezzo di vendita al pubblico
+- `image_url`: URL dell'immagine del prodotto
+- `price_last_changed`: Ultima modifica del prezzo
+- `is_active`: Se il prodotto è attivo
+- `last_synced_at`: Ultima sincronizzazione con CEX
+- `created_at`: Data creazione record
+- `updated_at`: Data ultimo aggiornamento
+
+### Storico Prezzi CEX
+
+Query per esportare lo storico completo dei prezzi:
+
+```bash
+psql -h localhost -U your_user -d your_database \
+  -f cex-price-history-export-query.sql \
+  -o cex-price-history.csv \
+  --csv
+```
+
+**Campi esportati:**
+- `history_id`: ID dello storico
+- `product_id`: ID del prodotto
+- `box_id`: Codice CEX del prodotto
+- `box_name`: Nome del prodotto
+- `category_name`: Categoria
+- `cash_price`: Prezzo ritiro contanti in quel momento
+- `exchange_price`: Prezzo ritiro cambio in quel momento
+- `sell_price`: Prezzo vendita in quel momento
+- `recorded_at`: Quando è stato registrato questo prezzo
+- `price_last_changed`: Quando CEX ha cambiato questo prezzo
+
+**Note:**
+- Lo storico è ordinato per data decrescente (più recenti prima)
+- Include il `box_id` per facilitare il matching con i prodotti
+- Ogni riga rappresenta uno snapshot dei prezzi in un dato momento
+
 ## 📝 Note Importanti
 
 ### Campi Generati Automaticamente
@@ -157,6 +217,39 @@ Questi campi vengono estratti direttamente dal database:
 - **`sale_price`**: Da `Sale.salePrice`
 - **`fees`**: Da `Sale.fees`
 - **`items`**: Da `SaleHistory` + `ProductItem` + `ProductModel`
+- **`productModelId`**: Da `ProductModel.id` - **ID del prodotto nell'ERP**
+- **`cexBoxId`**: Da `ProductModel.cexBoxId` - **Campo chiave per il matching con CEX**
+
+### Integrazione con CEX
+
+**IMPORTANTE:** I prodotti Vinted sono già pre-matchati con i prodotti CEX nel database.
+
+Nel sistema reale, un operatore umano matcha manualmente i prodotti Vinted con i prodotti CEX tramite il `cexBoxId`. Per questo progetto universitario, il database simula che questo matching sia già avvenuto:
+
+- Ogni `ProductModel` nel database ha un campo `cexBoxId` che referenzia il prodotto CEX corrispondente
+- Gli script includono automaticamente il `cexBoxId` in ogni item del JSON esportato
+- Se un prodotto non è matchato, il campo `cexBoxId` sarà `null`
+
+**Esempio di item con productModelId e cexBoxId:**
+```json
+{
+  "id": 1000001,
+  "title": "PS5 DualSense Controller",
+  "productModelId": 42,         // ← ID del ProductModel nell'ERP
+  "cexBoxId": "SPSXBO001234",  // ← Riferimento al prodotto CEX
+  "status": "sold",
+  "price": {
+    "amount": "45.00",
+    "currency_code": "EUR"
+  }
+}
+```
+
+Questo permette di:
+- Tracciare i prezzi CEX per prodotti venduti/acquistati su Vinted
+- Fare analisi comparative tra piattaforme
+- Calcolare margini di profitto basandosi sui prezzi CEX
+- Implementare strategie di pricing dinamico
 
 ### Personalizzazione
 
@@ -219,13 +312,25 @@ Le query fanno join su queste tabelle:
 
 ## 🎯 Utilizzo per Progetto Universitario
 
-Questi dati simulati sono perfetti per:
+Questi dati sono perfetti per:
 
-- Testare sistemi di data analysis
-- Simulare fonti dati multiple (sales vs purchases)
-- Prototipare dashboard analytics
-- Testing di API mock
-- Machine learning su dati transazionali
+### Fonti Dati Multiple
+
+1. **Vinted Sales** (vendite) - Ricavi dalla piattaforma
+2. **Vinted Purchases** (acquisti) - Costi di approvvigionamento
+3. **CEX Products** (catalogo prodotti) - Prezzi di riferimento mercato
+4. **CEX Price History** (storico prezzi) - Trend di mercato nel tempo
+
+### Analisi Possibili
+
+- **Margin Analysis**: Confrontare prezzi vendita Vinted con prezzi acquisto/CEX
+- **Market Trends**: Analizzare variazioni prezzi CEX nel tempo
+- **Product Matching**: Usare `cexBoxId` e `productModelId` per collegare le fonti
+- **Time Series**: Storico prezzi CEX + transazioni Vinted per previsioni
+- **Dashboard Analytics**: Creare visualizzazioni multi-sorgente
+- **ETL Pipeline**: Simulare caricamento da fonti eterogenee (JSON + CSV)
+- **Data Warehouse**: Costruire modelli dimensionali con fact e dimension tables
+- **Machine Learning**: Predizione prezzi ottimali basata su storico CEX e vendite Vinted
 
 ## 📄 License
 

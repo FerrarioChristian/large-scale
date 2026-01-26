@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw data sources from CSV files"
+    tables:
+      - name: vinted_sales
+        description: "Vinted sales transactions (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/vinted/sales.csv')"
+
+      - name: vinted_purchases
+        description: "Vinted purchase orders (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/vinted/purchases.csv')"
+
+      - name: cex_products
+        description: "CEX product catalog (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/cex/products.csv')"
+
+      - name: cex_prices_history
+        description: "CEX price history (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/cex/price_history.csv')"

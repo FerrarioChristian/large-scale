@@ -1,0 +1,179 @@
+version: 2
+
+models:
+  - name: category
+    description: "Normalized category dimension - all product categories"
+    columns:
+      - name: category_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: category_name
+        description: "Category name (e.g., Videogiochi, Controller)"
+        tests:
+          - not_null
+
+  - name: platform
+    description: "Sales/purchase platforms (Vinted, eBay, Shopify, etc.)"
+    columns:
+      - name: platform_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: platform_name
+        description: "Platform name"
+        tests:
+          - not_null
+      - name: platform_type
+        description: "Type: MARKETPLACE, STORE"
+      - name: commission_rate
+        description: "Platform commission rate"
+
+  - name: geography
+    description: "Geographic locations for shipping"
+    columns:
+      - name: geo_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: country_code
+        description: "ISO 2-letter country code"
+        tests:
+          - not_null
+      - name: shipping_zone
+        description: "NAZIONALE, EU, EXTRA_EU"
+
+  - name: customer
+    description: "Customer master data"
+    columns:
+      - name: customer_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: username
+        description: "Customer username"
+      - name: source_platform
+        description: "Platform where customer was first seen"
+
+  - name: product
+    description: "Product catalog - video games and accessories"
+    columns:
+      - name: product_id
+        description: "Primary key (from ProductModel)"
+        tests:
+          - unique
+          - not_null
+      - name: product_name
+        description: "Product title"
+        tests:
+          - not_null
+      - name: category_id
+        description: "FK to category"
+      - name: cex_box_id
+        description: "CEX barcode/EAN"
+
+  - name: purchase
+    description: "Purchase orders from suppliers"
+    columns:
+      - name: purchase_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: platform_id
+        description: "FK to platform"
+      - name: purchase_date
+        description: "Order date"
+        tests:
+          - not_null
+      - name: status
+        description: "INCOMING, AVAILABLE, CANCELED"
+
+  - name: purchase_item
+    description: "Individual items in purchase orders"
+    columns:
+      - name: item_id
+        description: "Primary key - inventory item ID"
+        tests:
+          - unique
+          - not_null
+      - name: purchase_id
+        description: "FK to purchase"
+      - name: product_id
+        description: "FK to product"
+      - name: unit_price
+        description: "Purchase price"
+      - name: status
+        description: "INCOMING, AVAILABLE, SOLD"
+
+  - name: sale
+    description: "Sales transactions"
+    columns:
+      - name: sale_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: platform_id
+        description: "FK to platform"
+      - name: customer_id
+        description: "FK to customer"
+      - name: sale_date
+        description: "Sale date"
+        tests:
+          - not_null
+      - name: total_amount
+        description: "Total sale amount"
+      - name: fees
+        description: "Platform fees"
+
+  - name: sale_item
+    description: "Individual items sold"
+    columns:
+      - name: sale_item_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: sale_id
+        description: "FK to sale"
+      - name: item_id
+        description: "FK to purchase_item (inventory)"
+      - name: sale_price
+        description: "Selling price"
+
+  - name: shipping
+    description: "Shipping information for sales"
+    columns:
+      - name: shipping_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: sale_id
+        description: "FK to sale"
+      - name: dest_geo_id
+        description: "FK to geography"
+      - name: tracking_code
+        description: "Tracking number"
+
+  - name: cex_price
+    description: "Historical CEX prices"
+    columns:
+      - name: price_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+      - name: product_id
+        description: "FK to product"
+      - name: cash_price
+        description: "CEX cash buy price"
+      - name: sell_price
+        description: "CEX sell price"
+      - name: recorded_at
+        description: "Date of price snapshot"

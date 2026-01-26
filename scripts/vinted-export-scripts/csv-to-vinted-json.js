@@ -61,6 +61,8 @@ function transformRow(row) {
     ? saleItems.map((saleItem, index) => ({
         id: saleItem.product_item_id || (1000000 + index),
         title: saleItem.product_name || 'Unknown Product',
+        productModelId: saleItem.product_model_id || null,
+        cexBoxId: saleItem.cex_box_id || null,
         is_reserved: false,
         is_closed: true, // Venduto quindi chiuso
         catalog_id: saleItem.category_name ? parseInt(saleItem.category_name) || 1 : 1,
@@ -75,6 +77,8 @@ function transformRow(row) {
     : vintedItems.map((item, index) => ({
         id: item.id || (1000000 + index),
         title: item.title || 'Unknown Product',
+        productModelId: item.productModelId || null,
+        cexBoxId: item.cexBoxId || null,
         is_reserved: false,
         is_closed: true,
         catalog_id: item.catalog_id || 1,

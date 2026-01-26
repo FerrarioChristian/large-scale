@@ -1,0 +1,203 @@
+version: 2
+
+models:
+  - name: dim_tempo
+    description: "Time dimension - calendar dates from 2020 to 2027"
+    columns:
+      - name: date_sk
+        description: "Surrogate key (YYYYMMDD format)"
+        tests:
+          - unique
+          - not_null
+      - name: full_date
+        description: "Full date value"
+        tests:
+          - not_null
+      - name: day_name
+        description: "Day of week name"
+      - name: month_name
+        description: "Month name"
+      - name: quarter
+        description: "Quarter (1-4)"
+      - name: year
+        description: "Year"
+      - name: is_weekend
+        description: "True if Saturday or Sunday"
+
+  - name: dim_prodotto
+    description: "Product dimension - denormalized with category and CEX prices"
+    columns:
+      - name: product_sk
+        description: "Surrogate key"
+        tests:
+          - unique
+          - not_null
+      - name: product_id
+        description: "Natural key from source"
+        tests:
+          - not_null
+      - name: product_name
+        description: "Product name"
+        tests:
+          - not_null
+      - name: category_name
+        description: "Denormalized category name"
+      - name: cex_cash_price
+        description: "Latest CEX cash buy price"
+      - name: cex_sell_price
+        description: "Latest CEX sell price"
+      - name: is_current
+        description: "SCD Type 2 - current record flag"
+
+  - name: dim_cliente
+    description: "Customer dimension with segment and lifetime metrics"
+    columns:
+      - name: customer_sk
+        description: "Surrogate key"
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Natural key from source"
+        tests:
+          - not_null
+      - name: username
+        description: "Customer username"
+      - name: customer_segment
+        description: "PROSPECT, NEW, RETURNING, VIP"
+      - name: lifetime_value
+        description: "Total revenue from customer"
+      - name: total_orders
+        description: "Number of orders placed"
+      - name: is_current
+        description: "SCD Type 2 - current record flag"
+
+  - name: dim_piattaforma
+    description: "Platform dimension - sales/purchase channels"
+    columns:
+      - name: platform_sk
+        description: "Surrogate key"
+        tests:
+          - unique
+          - not_null
+      - name: platform_id
+        description: "Natural key"
+        tests:
+          - not_null
+      - name: platform_name
+        description: "Platform name (Vinted, eBay, etc.)"
+        tests:
+          - not_null
+      - name: platform_type
+        description: "MARKETPLACE or STORE"
+      - name: commission_rate
+        description: "Platform commission percentage"
+
+  - name: dim_geografia
+    description: "Geography dimension - shipping destinations"
+    columns:
+      - name: geography_sk
+        description: "Surrogate key"
+        tests:
+          - unique
+          - not_null
+      - name: country_code
+        description: "ISO 2-letter country code"
+        tests:
+          - not_null
+      - name: country_name
+        description: "Full country name"
+      - name: city
+        description: "City name"
+      - name: shipping_zone
+        description: "NAZIONALE, EU, or EXTRA_EU"
+
+  - name: fact_sales
+    description: "Sales fact table - one row per item sold"
+    columns:
+      - name: sale_line_sk
+        description: "Surrogate primary key"
+        tests:
+          - unique
+          - not_null
+      - name: date_sk
+        description: "FK to dim_tempo"
+        tests:
+          - not_null
+      - name: product_sk
+        description: "FK to dim_prodotto"
+        tests:
+          - not_null
+      - name: customer_sk
+        description: "FK to dim_cliente"
+      - name: platform_sk
+        description: "FK to dim_piattaforma"
+        tests:
+          - not_null
+      - name: geography_sk
+        description: "FK to dim_geografia"
+      - name: sale_id
+        description: "Degenerate dimension - sale transaction ID"
+      - name: sale_price
+        description: "Selling price for this item"
+        tests:
+          - not_null
+      - name: unit_cost
+        description: "Original purchase cost"
+      - name: gross_profit
+        description: "sale_price - unit_cost"
+      - name: fees
+        description: "Allocated platform fees"
+      - name: packaging_cost
+        description: "Allocated packaging costs"
+      - name: shipping_cost
+        description: "Allocated shipping costs"
+      - name: net_profit
+        description: "Final profit after all costs"
+      - name: quantity
+        description: "Always 1 (atomic grain)"
+      - name: days_in_inventory
+        description: "Days from purchase to sale"
+
+  - name: fact_purchases
+    description: "Purchases fact table - one row per item purchased"
+    columns:
+      - name: purchase_line_sk
+        description: "Surrogate primary key"
+        tests:
+          - unique
+          - not_null
+      - name: purchase_date_sk
+        description: "FK to dim_tempo (purchase date)"
+        tests:
+          - not_null
+      - name: arrival_date_sk
+        description: "FK to dim_tempo (arrival date)"
+      - name: product_sk
+        description: "FK to dim_prodotto"
+        tests:
+          - not_null
+      - name: platform_sk
+        description: "FK to dim_piattaforma"
+        tests:
+          - not_null
+      - name: supplier_geo_sk
+        description: "FK to dim_geografia (supplier location)"
+      - name: purchase_id
+        description: "Degenerate dimension - purchase order ID"
+      - name: item_id
+        description: "Degenerate dimension - inventory item ID"
+      - name: unit_price
+        description: "Purchase price for this item"
+        tests:
+          - not_null
+      - name: quantity
+        description: "Always 1 (atomic grain)"
+      - name: days_to_arrival
+        description: "Days from order to delivery"
+      - name: arrival_delay
+        description: "Days late (negative = early)"
+      - name: purchase_status
+        description: "INCOMING, AVAILABLE, CANCELED"
+      - name: item_status
+        description: "INCOMING, AVAILABLE, SOLD"

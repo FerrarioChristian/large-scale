@@ -1,0 +1,105 @@
+version: 2
+
+models:
+  - name: stg_vinted_sales
+    description: "Staging model for Vinted sales transactions"
+    columns:
+      - name: sale_id
+        description: "Primary key for the sale"
+        tests:
+          - unique
+          - not_null
+      - name: sale_date
+        description: "Date and time of the sale"
+        tests:
+          - not_null
+      - name: sale_price
+        description: "Total sale price in EUR"
+      - name: customer_id
+        description: "Foreign key to customer"
+
+  - name: stg_vinted_purchases
+    description: "Staging model for Vinted purchase transactions"
+    columns:
+      - name: purchase_id
+        description: "Primary key for the purchase"
+        tests:
+          - unique
+          - not_null
+      - name: purchase_date
+        description: "Date and time of the purchase"
+        tests:
+          - not_null
+      - name: total_price
+        description: "Total purchase price in EUR"
+      - name: purchase_status
+        description: "Status of the purchase (INCOMING, AVAILABLE, CANCELED)"
+
+  - name: stg_vinted_sale_items
+    description: "Staging model for individual sale line items"
+    columns:
+      - name: product_item_id
+        description: "Unique identifier for the inventory item"
+        tests:
+          - not_null
+      - name: sale_id
+        description: "Foreign key to sale"
+        tests:
+          - not_null
+      - name: sale_price
+        description: "Sale price for this item"
+      - name: unit_cost
+        description: "Original purchase cost for this item"
+
+  - name: stg_vinted_purchase_items
+    description: "Staging model for individual purchase line items"
+    columns:
+      - name: product_item_id
+        description: "Unique identifier for the inventory item"
+        tests:
+          - not_null
+      - name: purchase_id
+        description: "Foreign key to purchase"
+        tests:
+          - not_null
+      - name: unit_price
+        description: "Purchase price for this item"
+      - name: item_status
+        description: "Status of the item (INCOMING, AVAILABLE, SOLD)"
+
+  - name: stg_cex_products
+    description: "Staging model for CEX product catalog"
+    columns:
+      - name: cex_product_id
+        description: "CEX internal product ID"
+        tests:
+          - unique
+          - not_null
+      - name: box_id
+        description: "EAN/barcode for the product"
+        tests:
+          - unique
+          - not_null
+      - name: product_name
+        description: "Product name/title"
+      - name: cash_price
+        description: "CEX cash buy price"
+      - name: sell_price
+        description: "CEX sell price"
+
+  - name: stg_cex_prices
+    description: "Staging model for CEX price history"
+    columns:
+      - name: price_history_id
+        description: "Primary key for price history record"
+        tests:
+          - unique
+          - not_null
+      - name: cex_product_id
+        description: "Foreign key to CEX product"
+        tests:
+          - not_null
+      - name: recorded_at
+        description: "Timestamp when price was recorded"
+        tests:
+          - not_null

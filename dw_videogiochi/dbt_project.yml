@@ -1,0 +1,36 @@
+name: 'dw_videogiochi'
+version: '1.0.0'
+config-version: 2
+
+profile: 'dw_videogiochi'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  dw_videogiochi:
+    staging:
+      +materialized: view
+      +schema: staging
+    ods:
+      +materialized: table
+      +schema: ods
+    dwh:
+      +materialized: table
+      +schema: dwh
+
+seeds:
+  dw_videogiochi:
+    +schema: seeds
+
+vars:
+  start_date: '2020-01-01'
+  end_date: '2026-12-31'

@@ -60,6 +60,8 @@ function transformRow(row) {
     ? purchaseItems.map((purchaseItem, index) => ({
         id: purchaseItem.product_item_id || (2000000 + index),
         title: purchaseItem.product_name || 'Unknown Product',
+        productModelId: purchaseItem.product_model_id || null,
+        cexBoxId: purchaseItem.cex_box_id || null,
         is_reserved: purchaseItem.status === 'INCOMING',
         is_closed: purchaseItem.status === 'IN_STOCK' || purchaseItem.status === 'SOLD',
         catalog_id: purchaseItem.category_name ? parseInt(purchaseItem.category_name) || 1 : 1,
@@ -74,6 +76,8 @@ function transformRow(row) {
     : vintedItems.map((item, index) => ({
         id: item.id || (2000000 + index),
         title: item.title || 'Unknown Product',
+        productModelId: item.productModelId || null,
+        cexBoxId: item.cexBoxId || null,
         is_reserved: false,
         is_closed: true,
         catalog_id: item.catalog_id || 1,

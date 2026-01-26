@@ -1,0 +1,34 @@
+country_code,country_name,shipping_zone
+IT,Italia,NAZIONALE
+FR,Francia,EU
+DE,Germania,EU
+ES,Spagna,EU
+NL,Paesi Bassi,EU
+BE,Belgio,EU
+AT,Austria,EU
+PT,Portogallo,EU
+PL,Polonia,EU
+IE,Irlanda,EU
+LU,Lussemburgo,EU
+GR,Grecia,EU
+FI,Finlandia,EU
+SE,Svezia,EU
+DK,Danimarca,EU
+CZ,Repubblica Ceca,EU
+SK,Slovacchia,EU
+HU,Ungheria,EU
+RO,Romania,EU
+BG,Bulgaria,EU
+HR,Croazia,EU
+SI,Slovenia,EU
+EE,Estonia,EU
+LV,Lettonia,EU
+LT,Lituania,EU
+CY,Cipro,EU
+MT,Malta,EU
+GB,Regno Unito,EXTRA_EU
+US,Stati Uniti,EXTRA_EU
+CH,Svizzera,EXTRA_EU
+CA,Canada,EXTRA_EU
+AU,Australia,EXTRA_EU
+JP,Giappone,EXTRA_EU

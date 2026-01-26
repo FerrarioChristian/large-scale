@@ -1,0 +1,6 @@
+platform_id,platform_name,platform_type,commission_rate
+1,Vinted,MARKETPLACE,0.05
+2,eBay,MARKETPLACE,0.13
+3,Shopify,STORE,0.029
+4,Wallapop,MARKETPLACE,0.00
+5,Subito,MARKETPLACE,0.00

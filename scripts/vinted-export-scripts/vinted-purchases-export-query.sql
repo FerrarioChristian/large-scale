@@ -49,6 +49,7 @@ purchase_items AS (
         'product_item_id', pi.id,
         'product_model_id', pm.id,
         'product_name', pm.name,
+        'cex_box_id', pm."cexBoxId",
         'category_name', cat.name,
         'unit_price', pi."unitPrice"::numeric,
         'status', pi.status,

@@ -1,0 +1,30 @@
+{% macro get_country_name(country_code) %}
+    case {{ country_code }}
+        when 'IT' then 'Italia'
+        when 'FR' then 'Francia'
+        when 'DE' then 'Germania'
+        when 'ES' then 'Spagna'
+        when 'NL' then 'Paesi Bassi'
+        when 'BE' then 'Belgio'
+        when 'AT' then 'Austria'
+        when 'PT' then 'Portogallo'
+        when 'PL' then 'Polonia'
+        when 'GB' then 'Regno Unito'
+        when 'US' then 'Stati Uniti'
+        when 'GR' then 'Grecia'
+        when 'FI' then 'Finlandia'
+        when 'SE' then 'Svezia'
+        when 'DK' then 'Danimarca'
+        when 'CZ' then 'Repubblica Ceca'
+        when 'SK' then 'Slovacchia'
+        when 'HU' then 'Ungheria'
+        when 'RO' then 'Romania'
+        when 'BG' then 'Bulgaria'
+        when 'HR' then 'Croazia'
+        when 'SI' then 'Slovenia'
+        when 'IE' then 'Irlanda'
+        when 'LU' then 'Lussemburgo'
+        when 'CH' then 'Svizzera'
+        else {{ country_code }}
+    end
+{% endmacro %}
