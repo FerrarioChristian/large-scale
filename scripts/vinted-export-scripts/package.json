@@ -1,0 +1,20 @@
+{
+  "name": "vinted-export-scripts",
+  "version": "1.0.0",
+  "description": "Scripts per esportare dati Vinted da PostgreSQL a JSON",
+  "scripts": {
+    "convert:sales": "node ../csv-to-vinted-json.js",
+    "convert:purchases": "node ../csv-to-vinted-purchases-json.js"
+  },
+  "dependencies": {
+    "csv-parse": "^5.6.0"
+  },
+  "keywords": [
+    "vinted",
+    "export",
+    "csv",
+    "json"
+  ],
+  "author": "",
+  "license": "ISC"
+}

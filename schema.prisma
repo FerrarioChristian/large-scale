@@ -1,0 +1,846 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model ProductItem {
+  id             Int           @id @default(autoincrement())
+  productModelId Int
+  purchaseId     Int
+  unitPrice      Decimal
+  status         ProductStatus @default(IN_STOCK)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  shelfId        Int?
+  productModel   ProductModel  @relation(fields: [productModelId], references: [id])
+  purchase       Purchase      @relation(fields: [purchaseId], references: [id])
+  shelf          Shelf?        @relation(fields: [shelfId], references: [id])
+  returnItems    ReturnItem[]
+  saleHistory    SaleHistory[]
+
+  @@index([status])
+  @@index([purchaseId])
+  @@index([productModelId])
+}
+
+model Purchase {
+  id              Int                @id @default(autoincrement())
+  orderNumber     String             @unique
+  purchaseDate    DateTime
+  totalPrice      Decimal
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  trackingCode    String?
+  expectedArrival DateTime?
+  actualArrival   DateTime?
+  problematic     Boolean            @default(false)
+  status          PurchaseStatus     @default(TO_BE_REGISTERED)
+  platformId      Int
+  productItems    ProductItem[]
+  platform        Platform           @relation(fields: [platformId], references: [id])
+  Return          Return[]
+  VintedPurchase  VintedTransaction?
+
+  @@index([status])
+  @@index([purchaseDate])
+  @@index([platformId])
+}
+
+model Sale {
+  id              Int                @id @default(autoincrement())
+  saleDate        DateTime
+  salePrice       Decimal
+  packagingCost   Decimal            @default(0)
+  fees            Decimal            @default(0)
+  sponsorshipCost Decimal            @default(0)
+  customerId      Int?
+  platformId      Int
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  notes           String?
+  Return          Return[]
+  Customer        Customer?          @relation(fields: [customerId], references: [id])
+  platform        Platform           @relation(fields: [platformId], references: [id])
+  saleHistory     SaleHistory[]
+  Shipping        Shipping?
+  shopOrder       ShopOrder?
+  VintedSale      VintedTransaction?
+
+  @@index([saleDate])
+  @@index([platformId])
+}
+
+model SaleHistory {
+  id            Int         @id @default(autoincrement())
+  productItemId Int
+  saleId        Int
+  salePrice     Decimal
+  soldAt        DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+  productItem   ProductItem @relation(fields: [productItemId], references: [id], onDelete: Cascade)
+  sale          Sale        @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@unique([productItemId, saleId])
+  @@index([productItemId])
+  @@index([saleId])
+  @@index([soldAt])
+}
+
+model VintedTransaction {
+  id               Int           @id @default(autoincrement())
+  transactionId    BigInt        @unique
+  conversationId   BigInt        @unique
+  vintedShipmentId BigInt        @unique
+  vintedCustomerId BigInt
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  saleId           Int?          @unique
+  purchaseId       Int?          @unique
+  vintedItems      String
+  vintedAccountId  Int
+  isIncomplete     Boolean       @default(false)
+  Purchase         Purchase?     @relation(fields: [purchaseId], references: [id])
+  Sale             Sale?         @relation(fields: [saleId], references: [id])
+  vintedAccount    VintedAccount @relation(fields: [vintedAccountId], references: [id])
+
+  @@index([vintedAccountId])
+}
+
+model Shipping {
+  id          Int       @id @default(autoincrement())
+  destination String
+  price       Decimal
+  insurance   Decimal?
+  trackingId  String?
+  deliveredAt DateTime?
+  createdAt   DateTime  @default(now())
+  saleId      Int       @unique
+  Sale        Sale      @relation(fields: [saleId], references: [id])
+}
+
+model Return {
+  id                 Int          @id @default(autoincrement())
+  returnNumber       String       @unique
+  type               RefundType
+  status             RefundStatus @default(PENDING)
+  reason             String
+  notes              String?
+  requestedAt        DateTime     @default(now())
+  processedAt        DateTime?
+  completedAt        DateTime?
+  totalAmount        Decimal?
+  withPhysicalReturn Boolean?
+  purchaseId         Int?
+  saleId             Int?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  purchase           Purchase?    @relation(fields: [purchaseId], references: [id])
+  sale               Sale?        @relation(fields: [saleId], references: [id])
+  returnItems        ReturnItem[]
+}
+
+model ReturnItem {
+  id            Int         @id @default(autoincrement())
+  returnId      Int
+  productItemId Int
+  quantity      Int         @default(1)
+  returnPrice   Decimal
+  condition     String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  productItem   ProductItem @relation(fields: [productItemId], references: [id])
+  return        Return      @relation(fields: [returnId], references: [id])
+}
+
+model Consumable {
+  id         Int               @id @default(autoincrement())
+  name       String
+  categoryId Int
+  notes      String?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  category   Category          @relation(fields: [categoryId], references: [id])
+  batches    ConsumableBatch[]
+  usages     ConsumableUsage[]
+}
+
+model ConsumableBatch {
+  id           Int               @id @default(autoincrement())
+  consumableId Int
+  quantity     Int
+  unitPrice    Decimal
+  notes        String?
+  purchaseDate DateTime          @default(now())
+  createdAt    DateTime          @default(now())
+  consumable   Consumable        @relation(fields: [consumableId], references: [id], onDelete: Cascade)
+  usages       ConsumableUsage[]
+
+  @@index([consumableId])
+  @@index([purchaseDate])
+}
+
+model ConsumableUsage {
+  id           Int              @id @default(autoincrement())
+  consumableId Int
+  batchId      Int?
+  quantity     Int
+  reason       String?
+  createdAt    DateTime         @default(now())
+  batch        ConsumableBatch? @relation(fields: [batchId], references: [id])
+  consumable   Consumable       @relation(fields: [consumableId], references: [id], onDelete: Cascade)
+
+  @@index([consumableId])
+  @@index([createdAt])
+}
+
+model Channel {
+  id          Int            @id @default(autoincrement())
+  name        String         @unique
+  type        String
+  description String?
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  entries     ChannelEntry[]
+
+  @@index([type])
+  @@index([isActive])
+}
+
+model ChannelEntry {
+  id          Int              @id @default(autoincrement())
+  channelId   Int
+  type        EntryType
+  amount      Decimal
+  description String
+  date        DateTime
+  categoryId  Int?
+  notes       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  category    ChannelCategory? @relation(fields: [categoryId], references: [id])
+  channel     Channel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
+  @@index([categoryId])
+  @@index([type])
+  @@index([date])
+}
+
+model ChannelCategory {
+  id             Int            @id @default(autoincrement())
+  name           String         @unique
+  description    String?
+  color          String?
+  createdAt      DateTime       @default(now())
+  channelEntries ChannelEntry[]
+}
+
+model Shelf {
+  id           Int           @id @default(autoincrement())
+  code         String        @unique
+  description  String?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  productItems ProductItem[]
+}
+
+model Customer {
+  id               Int           @id @default(autoincrement())
+  username         String        @unique
+  email            String?       @unique
+  phone            String?       @unique
+  createdAt        DateTime      @default(now())
+  sales            Sale[]
+  shopCustomerLink ShopCustomer?
+}
+
+model Platform {
+  id        Int          @id @default(autoincrement())
+  name      String       @unique
+  type      PlatformType
+  createdAt DateTime     @default(now())
+  Purchase  Purchase[]
+  sales     Sale[]
+}
+
+model FixedCost {
+  id          Int                   @id @default(autoincrement())
+  description String
+  amount      Decimal
+  period      FixedCostPeriod
+  startDate   DateTime
+  categoryId  Int
+  isActive    Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  category    FixedCostCategory     @relation(fields: [categoryId], references: [id])
+  occurrences FixedCostOccurrence[]
+}
+
+model FixedCostCategory {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique
+  color      String?
+  createdAt  DateTime    @default(now())
+  fixedCosts FixedCost[]
+}
+
+model FixedCostOccurrence {
+  id          Int       @id @default(autoincrement())
+  fixedCostId Int
+  amount      Decimal
+  dueDate     DateTime
+  paidAt      DateTime?
+  isPaid      Boolean   @default(false)
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  fixedCost   FixedCost @relation(fields: [fixedCostId], references: [id])
+}
+
+model ProductModel {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  productItems ProductItem[]
+  productSkus  ProductSku[] // Relazione per SKU multipli
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  categoryId   Int
+  category     Category      @relation(fields: [categoryId], references: [id])
+  minStock     Int           @default(1)
+  cexBoxId     String?       @unique
+  cexProduct   CexProduct?   @relation(fields: [cexBoxId], references: [boxId])
+
+  // ========== Shop Fields ==========
+  isVisibleOnShop Boolean         @default(false) // Se il prodotto è visibile sullo shop pubblico
+  shopPrice       Decimal? // Prezzo di vendita sullo shop (può essere diverso dal prezzo gestionale)
+  shopDescription String?         @db.Text // Descrizione dettagliata per lo shop
+  shopImages      Json? // Array di URL immagini per lo shop: ["url1", "url2", ...]
+  shopOrderItems  ShopOrderItem[] // Relazione con ordini shop
+
+  // Prezzo di acquisto per il ritiro usato
+  shopBuybackPrice Decimal? // Prezzo base che paghiamo per ritirare questo prodotto usato
+  shopSellItems    ShopSellItem[] // Richieste di vendita per questo prodotto
+}
+
+model ProductSku {
+  id             Int          @id @default(autoincrement())
+  sku            String       @unique
+  productModelId Int
+  region         String?
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  productModel   ProductModel @relation(fields: [productModelId], references: [id], onDelete: Cascade)
+
+  @@index([sku])
+  @@index([productModelId])
+}
+
+model Category {
+  id          Int            @id @default(autoincrement())
+  name        String         @unique
+  createdAt   DateTime       @default(now())
+  consumables Consumable[]
+  products    ProductModel[]
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  username  String    @unique
+  email     String    @unique
+  password  String
+  firstName String?
+  lastName  String?
+  role      UserRole  @default(USER)
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  sessions  Session[]
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    Int
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
+model VintedAccount {
+  id                Int                 @id
+  email             String              @unique
+  access_token_web  String?
+  refresh_token_web String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  VintedTransaction VintedTransaction[]
+}
+
+model ProcessedEmail {
+  id          Int      @id @default(autoincrement())
+  account     String
+  uid         Int
+  processedAt DateTime @default(now())
+  from        String?
+  subject     String?
+  processor   String?
+  handler     String?
+
+  @@unique([account, uid])
+  @@index([account])
+}
+
+model CexSoukIdMapping {
+  id             Int          @id @default(autoincrement())
+  name           String       @unique
+  cexCategoryId  Int          @unique
+  soukPlatformId Int          @unique
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  products       CexProduct[]
+
+  @@index([cexCategoryId])
+  @@index([soukPlatformId])
+}
+
+model CexProduct {
+  id                      Int                   @id @default(autoincrement())
+  boxId                   String                @unique
+  boxName                 String
+  categoryName            String
+  platformId              Int
+  cashPriceCalculated     Decimal
+  exchangePriceCalculated Decimal
+  sellPrice               Decimal
+  imageUrl                String?
+  priceLastChanged        DateTime?
+  isActive                Boolean               @default(true)
+  lastSyncedAt            DateTime              @default(now())
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  priceHistory            CexPriceHistory[]
+  platform                CexSoukIdMapping      @relation(fields: [platformId], references: [id])
+  soukAlerts              CexProductSoukAlert[]
+  productModel            ProductModel?
+
+  @@index([platformId])
+  @@index([boxId])
+  @@index([lastSyncedAt])
+}
+
+model CexPriceHistory {
+  id                      Int        @id @default(autoincrement())
+  productId               Int
+  cashPriceCalculated     Decimal
+  exchangePriceCalculated Decimal
+  sellPrice               Decimal
+  recordedAt              DateTime   @default(now())
+  priceLastChanged        DateTime?
+  product                 CexProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([recordedAt])
+  @@index([priceLastChanged])
+}
+
+model SoukUser {
+  id             Int                   @id @default(autoincrement())
+  email          String                @unique
+  accessToken    String?
+  refreshToken   String?
+  tokenUpdatedAt DateTime?
+  isActive       Boolean               @default(true)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  productAlerts  CexProductSoukAlert[]
+}
+
+model CexProductSoukAlert {
+  id                Int        @id @default(autoincrement())
+  productId         Int
+  soukUserId        Int
+  soukAlertId       String
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  shouldNotBeSynced Boolean    @default(false)
+  product           CexProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  soukUser          SoukUser   @relation(fields: [soukUserId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, soukUserId])
+  @@index([productId])
+  @@index([soukUserId])
+  @@index([soukAlertId])
+}
+
+// ========== Shareholders Registry ==========
+
+model Shareholder {
+  id                   Int                @id @default(autoincrement())
+  firstName            String
+  lastName             String
+  email                String?            @unique
+  phone                String?
+  fiscalCode           String?            @unique // Codice fiscale
+  vatNumber            String?            @unique // Partita IVA
+  address              String?
+  city                 String?
+  postalCode           String?
+  country              String?            @default("IT")
+  notes                String?
+  isActive             Boolean            @default(true)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  shareAllocations     ShareAllocation[]
+  transactionsSent     ShareTransaction[] @relation("ShareholderSender")
+  transactionsReceived ShareTransaction[] @relation("ShareholderReceiver")
+  dividendPayments     DividendPayment[]
+
+  @@index([isActive])
+  @@index([lastName])
+}
+
+model ShareIssuance {
+  id             Int               @id @default(autoincrement())
+  issuanceDate   DateTime          @default(now())
+  numberOfShares Int // Numero di azioni emesse
+  pricePerShare  Decimal // Valore nominale per azione
+  totalValue     Decimal // Valore totale dell'emissione (numberOfShares * pricePerShare)
+  description    String? // Descrizione dell'emissione
+  notes          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  allocations    ShareAllocation[]
+
+  @@index([issuanceDate])
+}
+
+model ShareAllocation {
+  id             Int           @id @default(autoincrement())
+  issuanceId     Int
+  shareholderId  Int
+  numberOfShares Int // Quante azioni di questa emissione vanno a questo socio
+  allocationDate DateTime      @default(now())
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  issuance       ShareIssuance @relation(fields: [issuanceId], references: [id])
+  shareholder    Shareholder   @relation(fields: [shareholderId], references: [id])
+
+  @@index([issuanceId])
+  @@index([shareholderId])
+  @@index([allocationDate])
+}
+
+model ShareTransaction {
+  id                Int         @id @default(autoincrement())
+  transactionDate   DateTime    @default(now())
+  fromShareholderId Int
+  toShareholderId   Int
+  numberOfShares    Int // Numero di azioni trasferite
+  pricePerShare     Decimal? // Prezzo pagato per azione (può essere 0 per donazioni)
+  totalPrice        Decimal? // Prezzo totale della transazione
+  description       String?
+  notes             String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  fromShareholder   Shareholder @relation("ShareholderSender", fields: [fromShareholderId], references: [id])
+  toShareholder     Shareholder @relation("ShareholderReceiver", fields: [toShareholderId], references: [id])
+
+  @@index([transactionDate])
+  @@index([fromShareholderId])
+  @@index([toShareholderId])
+}
+
+model DividendDistribution {
+  id               Int               @id @default(autoincrement())
+  distributionDate DateTime          @default(now())
+  referenceDate    DateTime // Data di riferimento per calcolare le azioni possedute
+  totalAmount      Decimal // Importo totale da distribuire
+  description      String?
+  notes            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  payments         DividendPayment[]
+
+  @@index([distributionDate])
+  @@index([referenceDate])
+}
+
+model DividendPayment {
+  id             Int                  @id @default(autoincrement())
+  distributionId Int
+  shareholderId  Int
+  numberOfShares Int // Numero di azioni possedute alla data di riferimento
+  totalShares    Int // Totale azioni in circolazione alla data di riferimento
+  amount         Decimal // Importo spettante a questo socio
+  isPaid         Boolean              @default(false)
+  paidAt         DateTime?
+  notes          String?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  distribution   DividendDistribution @relation(fields: [distributionId], references: [id])
+  shareholder    Shareholder          @relation(fields: [shareholderId], references: [id])
+
+  @@index([distributionId])
+  @@index([shareholderId])
+  @@index([isPaid])
+}
+
+model ShopCustomer {
+  id                 Int                       @id @default(autoincrement())
+  email              String                    @unique
+  password           String
+  firstName          String
+  lastName           String
+  phone              String?
+  marketingConsent   Boolean                   @default(false)
+  balance            Decimal                   @default(0)
+  customerLinkId     Int?                      @unique
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  addresses          ShopAddress[]
+  customerLink       Customer?                 @relation(fields: [customerLinkId], references: [id])
+  shopOrders         ShopOrder[]
+  shopSellRequests   ShopSellRequest[]
+  creditTransactions StoreCreditTransaction[]
+
+  @@index([email])
+}
+
+model ShopAddress {
+  id         Int          @id @default(autoincrement())
+  customerId Int
+  name       String
+  address    String
+  city       String
+  zip        String
+  country    String
+  isDefault  Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  customer   ShopCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([isDefault])
+}
+
+model ShopOrder {
+  id                 Int             @id @default(autoincrement())
+  orderNumber        String          @unique
+  status             ShopOrderStatus @default(PENDING)
+  shopCustomerId     Int
+  subtotal           Decimal
+  shippingCost       Decimal
+  totalAmount        Decimal
+  creditUsed         Decimal         @default(0)
+  stripeAmount       Decimal?
+  paymentMethod      String
+  shippingMethod     String?
+  paymentIntentId    String?         @unique
+  shippingAddress    Json
+  billingAddress     Json
+  trackingNumber     String?
+  carrier            String?
+  shippedAt          DateTime?
+  deliveredAt        DateTime?
+  customerNotes      String?
+  internalNotes      String?
+  saleId             Int?            @unique
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  stripeClientSecret String?
+  sale               Sale?           @relation(fields: [saleId], references: [id])
+  shopCustomer       ShopCustomer    @relation(fields: [shopCustomerId], references: [id])
+  orderItems         ShopOrderItem[]
+
+  @@index([shopCustomerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model ShopOrderItem {
+  id             Int          @id @default(autoincrement())
+  shopOrderId    Int
+  productModelId Int
+  quantity       Int
+  unitPrice      Decimal
+  reservedUntil  DateTime?
+  productItemIds Json?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  productModel   ProductModel @relation(fields: [productModelId], references: [id])
+  shopOrder      ShopOrder    @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+
+  @@index([shopOrderId])
+  @@index([productModelId])
+  @@index([reservedUntil])
+}
+
+model ShopSellRequest {
+  id                     Int                   @id @default(autoincrement())
+  requestNumber          String                @unique
+  status                 ShopSellRequestStatus @default(PENDING)
+  shopCustomerId         Int
+  customerInfo           Json
+  preferredPaymentMethod PaymentMethod         @default(STORE_CREDIT)
+  paymentInfo            Json?
+  subtotalAmount         Decimal               @default(0)
+  bonusAmount            Decimal               @default(0)
+  totalAmount            Decimal               @default(0)
+  receivedAt             DateTime?
+  paidAt                 DateTime?
+  customerNotes          String?
+  internalNotes          String?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  sellItems              ShopSellItem[]
+  shopCustomer           ShopCustomer          @relation(fields: [shopCustomerId], references: [id])
+
+  @@index([shopCustomerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model ShopSellItem {
+  id                   Int             @id @default(autoincrement())
+  sellRequestId        Int
+  productModelId       Int
+  condition            GameCondition
+  estimatedPrice       Decimal
+  verifiedPrice        Decimal?
+  verifiedCondition    GameCondition?
+  rejectionReason      String?
+  createdProductItemId Int?            @unique
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  productModel         ProductModel    @relation(fields: [productModelId], references: [id])
+  sellRequest          ShopSellRequest @relation(fields: [sellRequestId], references: [id], onDelete: Cascade)
+
+  @@index([sellRequestId])
+  @@index([productModelId])
+}
+
+enum ProductStatus {
+  INCOMING
+  IN_STOCK
+  SOLD
+  REFUNDED
+  RETURNED
+  LOST
+}
+
+enum PurchaseStatus {
+  TO_BE_REGISTERED
+  INCOMING
+  ARRIVED
+  LATE
+  CANCELED
+}
+
+enum RefundType {
+  PURCHASE_REFUND
+  SALE_REFUND
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+  REJECTED
+}
+
+enum EntryType {
+  INCOME
+  EXPENSE
+}
+
+enum PlatformType {
+  MARKETPLACE
+  DIRECT
+  STORE
+}
+
+enum FixedCostPeriod {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  ONCE
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  USER
+}
+
+enum ShopOrderStatus {
+  PENDING // In attesa di pagamento
+  PAYMENT_FAILED // Pagamento fallito
+  PAID // Pagato (ma non ancora processato)
+  PROCESSING // In elaborazione (assegnazione prodotti)
+  READY_TO_SHIP // Pronto per la spedizione
+  SHIPPED // Spedito
+  DELIVERED // Consegnato
+  CANCELLED // Annullato (dal cliente o per mancanza stock)
+  REFUNDED // Rimborsato
+}
+
+enum ShopSellRequestStatus {
+  PENDING
+  SHIPPED
+  RECEIVED
+  PAID
+  REJECTED
+  CANCELLED
+}
+
+enum GameCondition {
+  COMPLETE
+  NO_MANUAL
+  NO_CASE
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  PAYPAL
+  STORE_CREDIT
+}
+
+enum StoreCreditTransactionType {
+  CREDIT_EARNED
+  CREDIT_SPENT
+  MANUAL_ADJUSTMENT
+  REFUND
+}
+
+model StoreCreditTransaction {
+  id            Int                          @id @default(autoincrement())
+  customerId    Int
+  amount        Decimal
+  balanceBefore Decimal
+  balanceAfter  Decimal
+  type          StoreCreditTransactionType
+  referenceId   Int?
+  referenceType String?
+  description   String?
+  createdAt     DateTime                     @default(now())
+  customer      ShopCustomer                 @relation(fields: [customerId], references: [id])
+
+  @@index([customerId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([referenceType, referenceId])
+}
