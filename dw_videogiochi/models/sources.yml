@@ -2,18 +2,47 @@ version: 2
 
 sources:
   - name: raw
-    description: "Raw data sources from CSV files"
+    description: "Raw data sources from JSON files"
     tables:
+      # Vinted
       - name: vinted_sales
-        description: "Vinted sales transactions (CSV)"
+        description: "Vinted sales transactions (JSON)"
         meta:
-          external_location: "read_csv_auto('../sources/vinted/sales.csv')"
+          external_location: "read_json_auto('../sources/vinted/sales.json', format='array', records='auto')"
 
       - name: vinted_purchases
-        description: "Vinted purchase orders (CSV)"
+        description: "Vinted purchase orders (JSON)"
         meta:
-          external_location: "read_csv_auto('../sources/vinted/purchases.csv')"
+          external_location: "read_json_auto('../sources/vinted/purchases.json', format='array', records='auto')"
 
+      # eBay (solo vendite)
+      - name: ebay_sales
+        description: "eBay sales transactions (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/ebay/sales.csv')"
+
+      - name: ebay_sale_items
+        description: "eBay sale items (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/ebay/sale_items.csv')"
+
+      - name: ebay_shipping
+        description: "eBay shipping info (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/ebay/shipping.csv')"
+
+      # Manual/Direct (solo acquisti)
+      - name: manual_purchases
+        description: "Manual purchase orders (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/manual/purchases.csv')"
+
+      - name: manual_purchase_items
+        description: "Manual purchase items (CSV)"
+        meta:
+          external_location: "read_csv_auto('../sources/manual/purchase_items.csv')"
+
+      # CEX
       - name: cex_products
         description: "CEX product catalog (CSV)"
         meta:

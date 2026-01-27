@@ -1,6 +1,6 @@
 {{ config(materialized='table') }}
 
-with geographies_from_sales as (
+with geographies_from_vinted as (
     select distinct
         shipping_country_code as country_code,
         null as city,
@@ -9,13 +9,19 @@ with geographies_from_sales as (
     where shipping_country_code is not null
 ),
 
-all_geographies as (
+geographies_from_ebay as (
     select distinct
-        country_code,
-        city,
-        postal_code
-    from geographies_from_sales
-    where country_code is not null
+        destination as country_code,
+        null as city,
+        null as postal_code
+    from {{ ref('stg_ebay_shipping') }}
+    where destination is not null
+),
+
+all_geographies as (
+    select * from geographies_from_vinted
+    union
+    select * from geographies_from_ebay
 )
 
 select
@@ -28,3 +34,4 @@ select
     current_timestamp as created_at
 from all_geographies g
 left join {{ ref('country_codes') }} cc on g.country_code = cc.country_code
+where g.country_code is not null

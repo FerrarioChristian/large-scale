@@ -1,6 +1,6 @@
 {{ config(materialized='table') }}
 
-with items as (
+with vinted_items as (
     select
         product_item_id as item_id,
         purchase_id,
@@ -10,6 +10,24 @@ with items as (
         item_created_at as created_at
     from {{ ref('stg_vinted_purchase_items') }}
     where product_item_id is not null
+),
+
+manual_items as (
+    select
+        product_item_id as item_id,
+        purchase_id,
+        product_model_id as product_id,
+        unit_price,
+        item_status as status,
+        created_at
+    from {{ ref('stg_manual_purchase_items') }}
+    where product_item_id is not null
+),
+
+all_items as (
+    select * from vinted_items
+    union all
+    select * from manual_items
 )
 
 select
@@ -20,4 +38,4 @@ select
     coalesce(i.status, 'INCOMING') as status,
     coalesce(i.created_at, current_timestamp) as created_at,
     current_timestamp as updated_at
-from items i
+from all_items i
