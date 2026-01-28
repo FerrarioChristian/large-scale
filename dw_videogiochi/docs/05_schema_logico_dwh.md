@@ -5,7 +5,9 @@
 Lo schema logico del Data Warehouse segue il modello **Star Schema** con:
 
 - **2 Fact Tables**: `fact_sales` e `fact_purchases`
-- **5 Dimension Tables**: `dim_tempo`, `dim_prodotto`, `dim_cliente`, `dim_piattaforma`, `dim_geografia`
+- **4 Dimension Tables**: `dim_tempo`, `dim_prodotto`, `dim_piattaforma`, `dim_geografia`
+
+> **Note:** Il cliente è gestito come **Degenerate Dimension** (`customer_id` in `fact_sales`) invece di una dimensione separata.
 
 ### 5.1.1 Vantaggi dello Star Schema Scelto
 
@@ -41,34 +43,32 @@ Lo schema logico del Data Warehouse segue il modello **Star Schema** con:
                                        │
                                        │
 ┌─────────────────────────┐   ┌───────▼────────────────┐   ┌─────────────────────┐
-│     DIM_PRODOTTO        │   │                        │   │    DIM_CLIENTE      │
+│     DIM_PRODOTTO        │   │                        │   │   DIM_GEOGRAFIA     │
 ├─────────────────────────┤   │    FACT_SALES          │   ├─────────────────────┤
-│ PK product_sk           │◄──┤                        ├──►│ PK customer_sk      │
-│    product_id           │   │ PK sale_line_sk        │   │    customer_id      │
-│    product_name         │   │                        │   │    username         │
-│    category_id          │   │ FK date_sk             │   │    email            │
-│    category_name        │   │ FK product_sk          │   │    customer_segment │
-│    sku                  │   │ FK customer_sk         │   │    first_purchase   │
-│    shop_price           │   │ FK platform_sk         │   │    lifetime_value   │
-│    cex_cash_price       │   │ FK geography_sk        │   │    total_orders     │
-│    cex_sell_price       │   │                        │   │                     │
-│ -- SCD Type 2 --        │   │ Degenerate Dims:       │   │ -- SCD Type 2 --    │
-│    effective_date       │   │    sale_id             │   │    effective_date   │
-│    expiration_date      │   │    sale_item_id        │   │    expiration_date  │
-│    is_current           │   │                        │   │    is_current       │
-└─────────────────────────┘   │ Misure:                │   └─────────────────────┘
+│ PK product_sk           │◄──┤                        ├──►│ PK geography_sk     │
+│    product_id           │   │ PK sale_line_sk        │   │    country_code     │
+│    product_name         │   │                        │   │    country_name     │
+│    category_id          │   │ FK date_sk             │   │    city             │
+│    category_name        │   │ FK product_sk          │   │    postal_code      │
+│    sku                  │   │ FK platform_sk         │   │    shipping_zone    │
+│    shop_price           │   │ FK geography_sk        │   └─────────────────────┘
+│    cex_cash_price       │   │                        │
+│    cex_sell_price       │   │ Degenerate Dims:       │
+│ -- SCD Type 2 --        │   │    sale_id             │
+│    effective_date       │   │    sale_item_id        │
+│    expiration_date      │   │    customer_id         │
+│    is_current           │   │                        │
+└─────────────────────────┘   │ Misure:                │
                               │    sale_price          │
-                              │    unit_cost           │
-┌─────────────────────────┐   │    gross_profit        │   ┌─────────────────────┐
-│   DIM_PIATTAFORMA       │   │    fees                │   │   DIM_GEOGRAFIA     │
-├─────────────────────────┤   │    packaging_cost      │   ├─────────────────────┤
-│ PK platform_sk          │◄──┤    shipping_cost       ├──►│ PK geography_sk     │
-│    platform_id          │   │    net_profit          │   │    country_code     │
-│    platform_name        │   │    quantity            │   │    country_name     │
-│    platform_type        │   │    days_in_inventory   │   │    city             │
-│    commission_rate      │   │                        │   │    postal_code      │
-└─────────────────────────┘   └────────────────────────┘   │    shipping_zone    │
-                                                            └─────────────────────┘
+┌─────────────────────────┐   │    unit_cost           │
+│   DIM_PIATTAFORMA       │   │    gross_profit        │
+├─────────────────────────┤   │    fees                │
+│ PK platform_sk          │◄──┤    packaging_cost      │
+│    platform_id          │   │    shipping_cost       │
+│    platform_name        │   │    net_profit          │
+│    platform_type        │   │    quantity            │
+│    commission_rate      │   │    days_in_inventory   │
+└─────────────────────────┘   └────────────────────────┘
 
 
                           ┌─────────────────────────┐
@@ -226,73 +226,7 @@ product_sk | product_id | product_name | cex_sell_price | effective_date | expir
 
 ---
 
-### 5.2.3 DIM_CLIENTE (SCD Type 2)
-
-```sql
-CREATE TABLE main_dwh.dim_cliente (
-    -- Surrogate Key
-    customer_sk         SERIAL PRIMARY KEY,
-
-    -- Business Key
-    customer_id         INTEGER NOT NULL,
-
-    -- Attributi Anagrafici
-    username            VARCHAR(100) NOT NULL,
-    email               VARCHAR(255),
-    phone               VARCHAR(50),
-    source_platform     VARCHAR(50),                -- Prima piattaforma di registrazione
-
-    -- Segmentazione
-    customer_segment    VARCHAR(20) NOT NULL,       -- NEW, RETURNING, VIP
-    first_purchase_date DATE,
-    lifetime_value      DECIMAL(12,2) DEFAULT 0,    -- Totale speso
-    total_orders        INTEGER DEFAULT 0,
-    avg_order_value     DECIMAL(10,2) DEFAULT 0,
-
-    -- SCD Type 2 Fields
-    effective_date      DATE NOT NULL,
-    expiration_date     DATE NOT NULL,
-    is_current          BOOLEAN NOT NULL DEFAULT TRUE,
-
-    -- Audit
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- Indici
-CREATE INDEX idx_dim_cliente_id_current ON main_dwh.dim_cliente(customer_id, is_current);
-CREATE INDEX idx_dim_cliente_segment ON main_dwh.dim_cliente(customer_segment);
-CREATE INDEX idx_dim_cliente_ltv ON main_dwh.dim_cliente(lifetime_value DESC);
-
-CREATE UNIQUE INDEX idx_dim_cliente_current_unique
-    ON main_dwh.dim_cliente(customer_id)
-    WHERE is_current = TRUE;
-```
-
-**Cardinalità stimata**: ~500 clienti × 1.2 versioni = ~600 righe
-
-**Regole di Segmentazione**:
-```sql
-customer_segment =
-    CASE
-        WHEN total_orders = 0 THEN 'NEW'
-        WHEN total_orders < 10 AND lifetime_value < 500 THEN 'RETURNING'
-        WHEN total_orders >= 10 OR lifetime_value >= 500 THEN 'VIP'
-    END
-```
-
-**SCD Type 2 - Esempio**:
-```
-customer_sk | customer_id | username    | segment   | lifetime_value | total_orders | is_current
-------------+-------------+-------------+-----------+----------------+--------------+-----------
-201         | 1           | mario_rossi | NEW       | 0.00           | 0            | FALSE
-202         | 1           | mario_rossi | RETURNING | 150.00         | 3            | FALSE
-203         | 1           | mario_rossi | VIP       | 520.00         | 11           | TRUE
-```
-
----
-
-### 5.2.4 DIM_PIATTAFORMA
+### 5.2.3 DIM_PIATTAFORMA
 
 ```sql
 CREATE TABLE main_dwh.dim_piattaforma (
@@ -334,7 +268,7 @@ platform_sk | platform_id | platform_name | platform_type | commission_rate
 
 ---
 
-### 5.2.5 DIM_GEOGRAFIA
+### 5.2.4 DIM_GEOGRAFIA
 
 ```sql
 CREATE TABLE main_dwh.dim_geografia (
@@ -401,13 +335,13 @@ CREATE TABLE main_dwh.fact_sales (
     -- Foreign Keys to Dimensions
     date_sk             INTEGER NOT NULL,
     product_sk          INTEGER NOT NULL,
-    customer_sk         INTEGER NOT NULL,
     platform_sk         INTEGER NOT NULL,
     geography_sk        INTEGER NOT NULL,
 
     -- Degenerate Dimensions
     sale_id             INTEGER NOT NULL,
     sale_item_id        INTEGER NOT NULL,
+    customer_id         INTEGER,                     -- Cliente (degenerate dimension)
 
     -- Misure Additive
     sale_price          DECIMAL(10,2) NOT NULL,
@@ -430,8 +364,6 @@ CREATE TABLE main_dwh.fact_sales (
         REFERENCES main_dwh.dim_tempo(date_sk),
     CONSTRAINT fk_fs_product FOREIGN KEY (product_sk)
         REFERENCES main_dwh.dim_prodotto(product_sk),
-    CONSTRAINT fk_fs_customer FOREIGN KEY (customer_sk)
-        REFERENCES main_dwh.dim_cliente(customer_sk),
     CONSTRAINT fk_fs_platform FOREIGN KEY (platform_sk)
         REFERENCES main_dwh.dim_piattaforma(platform_sk),
     CONSTRAINT fk_fs_geography FOREIGN KEY (geography_sk)
@@ -441,7 +373,7 @@ CREATE TABLE main_dwh.fact_sales (
 -- Indici per Performance
 CREATE INDEX idx_fs_date ON main_dwh.fact_sales(date_sk);
 CREATE INDEX idx_fs_product ON main_dwh.fact_sales(product_sk);
-CREATE INDEX idx_fs_customer ON main_dwh.fact_sales(customer_sk);
+CREATE INDEX idx_fs_customer ON main_dwh.fact_sales(customer_id);
 CREATE INDEX idx_fs_platform ON main_dwh.fact_sales(platform_sk);
 CREATE INDEX idx_fs_geography ON main_dwh.fact_sales(geography_sk);
 
@@ -605,11 +537,6 @@ ALTER TABLE main_dwh.fact_sales
 ALTER TABLE main_dwh.dim_prodotto
     ADD CONSTRAINT chk_prod_scd_dates
     CHECK (effective_date <= expiration_date);
-
--- Verifica segmenti validi
-ALTER TABLE main_dwh.dim_cliente
-    ADD CONSTRAINT chk_customer_segment
-    CHECK (customer_segment IN ('NEW', 'RETURNING', 'VIP'));
 ```
 
 ---
@@ -681,7 +608,6 @@ VALUES (
 |---------|----------------|---------------|---------------|------|
 | `dim_tempo` | 2.922 | 365 | 30 | Pre-popolata 2020-2027 |
 | `dim_prodotto` | 1.200 | +200 | +15 | Include versioni SCD |
-| `dim_cliente` | 600 | +300 | +25 | Include versioni SCD |
 | `dim_piattaforma` | 10 | +1 | 0 | Stabile |
 | `dim_geografia` | 200 | +50 | +4 | Nuove città |
 | `fact_sales` | 50.000 | +100.000 | +8.000 | ~300 vendite/giorno |

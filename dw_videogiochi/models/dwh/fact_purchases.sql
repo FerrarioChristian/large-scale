@@ -1,4 +1,9 @@
-{{ config(materialized='table') }}
+-- depends_on: {{ ref('last_execution_times') }}
+
+{{ config(
+    materialized='incremental',
+    unique_key=['purchase_id', 'item_id']
+) }}
 
 with purchase_items_enriched as (
     select
@@ -13,9 +18,15 @@ with purchase_items_enriched as (
         p.platform_id,
         p.expected_arrival,
         p.actual_arrival,
-        p.source_geo_id
+        p.source_geo_id,
+        pi.updated_at
     from {{ ref('purchase_item') }} pi
     join {{ ref('purchase') }} p on pi.purchase_id = p.purchase_id
+    {% if is_incremental() %}
+    where pi.updated_at > (select coalesce(max(time), '1900-01-01 00:00:00') 
+                           from {{ ref('last_execution_times') }} 
+                           where target_table = '{{ this.identifier }}')
+    {% endif %}
 ),
 
 facts as (
@@ -56,7 +67,9 @@ facts as (
 
         -- Status attributes
         pi.purchase_status,
-        pi.item_status
+        pi.item_status,
+        
+        pi.updated_at
 
     from purchase_items_enriched pi
     left join {{ ref('dim_prodotto') }} dp on pi.product_id = dp.product_id and dp.is_current = true
@@ -79,6 +92,7 @@ select
     days_to_arrival,
     arrival_delay,
     purchase_status,
-    item_status
+    item_status,
+    updated_at
 from facts
 where product_sk is not null

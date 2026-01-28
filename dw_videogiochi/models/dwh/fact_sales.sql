@@ -1,4 +1,9 @@
-{{ config(materialized='table') }}
+-- depends_on: {{ ref('last_execution_times') }}
+
+{{ config(
+    materialized='incremental',
+    unique_key=['sale_id', 'sale_item_id']
+) }}
 
 with sales_with_items as (
     select
@@ -17,6 +22,7 @@ with sales_with_items as (
         s.sponsorship_cost,
         coalesce(sh.price, 0) as shipping_price,
         p.purchase_date,
+        s.updated_at,
         -- Count items in sale for cost allocation
         count(*) over (partition by s.sale_id) as items_in_sale
     from {{ ref('sale') }} s
@@ -24,6 +30,11 @@ with sales_with_items as (
     join {{ ref('purchase_item') }} pi on si.item_id = pi.item_id
     join {{ ref('purchase') }} p on pi.purchase_id = p.purchase_id
     left join {{ ref('shipping') }} sh on s.sale_id = sh.sale_id
+    {% if is_incremental() %}
+    where s.updated_at > (select coalesce(max(time), '1900-01-01 00:00:00') 
+                          from {{ ref('last_execution_times') }} 
+                          where target_table = '{{ this.identifier }}')
+    {% endif %}
 ),
 
 facts as (
@@ -31,13 +42,13 @@ facts as (
         -- Surrogate keys via lookups
         {{ date_to_sk('s.sale_date') }} as date_sk,
         dp.product_sk,
-        dc.customer_sk,
         dpl.platform_sk,
         coalesce(dg.geography_sk, -1) as geography_sk,
 
         -- Degenerate dimensions
         s.sale_id,
         s.sale_item_id,
+        s.customer_id,
 
         -- Measures
         s.sale_price,
@@ -63,11 +74,12 @@ facts as (
             when s.purchase_date is not null
             then date_diff('day', s.purchase_date::date, s.sale_date::date)
             else null
-        end as days_in_inventory
+        end as days_in_inventory,
+        
+        s.updated_at
 
     from sales_with_items s
     left join {{ ref('dim_prodotto') }} dp on s.product_id = dp.product_id and dp.is_current = true
-    left join {{ ref('dim_cliente') }} dc on s.customer_id = dc.customer_id and dc.is_current = true
     left join {{ ref('dim_piattaforma') }} dpl on s.platform_id = dpl.platform_id
     left join {{ ref('dim_geografia') }} dg on s.dest_geo_id = dg.geo_id
 )
@@ -76,11 +88,11 @@ select
     row_number() over () as sale_line_sk,
     date_sk,
     product_sk,
-    customer_sk,
     platform_sk,
     geography_sk,
     sale_id,
     sale_item_id,
+    customer_id,
     sale_price,
     unit_cost,
     gross_profit,
@@ -90,6 +102,7 @@ select
     shipping_cost,
     net_profit,
     quantity,
-    days_in_inventory
+    days_in_inventory,
+    updated_at
 from facts
 where product_sk is not null

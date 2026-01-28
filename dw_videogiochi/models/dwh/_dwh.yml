@@ -49,29 +49,6 @@ models:
       - name: is_current
         description: "SCD Type 2 - current record flag"
 
-  - name: dim_cliente
-    description: "Customer dimension with segment and lifetime metrics"
-    columns:
-      - name: customer_sk
-        description: "Surrogate key"
-        tests:
-          - unique
-          - not_null
-      - name: customer_id
-        description: "Natural key from source"
-        tests:
-          - not_null
-      - name: username
-        description: "Customer username"
-      - name: customer_segment
-        description: "PROSPECT, NEW, RETURNING, VIP"
-      - name: lifetime_value
-        description: "Total revenue from customer"
-      - name: total_orders
-        description: "Number of orders placed"
-      - name: is_current
-        description: "SCD Type 2 - current record flag"
-
   - name: dim_piattaforma
     description: "Platform dimension - sales/purchase channels"
     columns:
@@ -128,8 +105,8 @@ models:
         description: "FK to dim_prodotto"
         tests:
           - not_null
-      - name: customer_sk
-        description: "FK to dim_cliente"
+      - name: customer_id
+        description: "Degenerate dimension - customer ID"
       - name: platform_sk
         description: "FK to dim_piattaforma"
         tests:

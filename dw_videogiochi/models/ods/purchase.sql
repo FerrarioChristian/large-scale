@@ -1,6 +1,21 @@
-{{ config(materialized='table') }}
+{{ config(
+    materialized='incremental',
+    unique_key='purchase_id'
+) }}
 
-with vinted_purchases as (
+{% if is_incremental() %}
+-- Pre-calculate the max updated_at to avoid aggregate in WHERE clause
+with last_update as (
+    select coalesce(max(updated_at), '0001-01-01 00:00:00'::timestamp) as max_updated_at
+    from {{ this }}
+),
+{% else %}
+with last_update as (
+    select '0001-01-01 00:00:00'::timestamp as max_updated_at
+),
+{% endif %}
+
+vinted_purchases as (
     select
         purchase_id,
         order_number,
@@ -10,9 +25,12 @@ with vinted_purchases as (
         tracking_code,
         expected_arrival,
         actual_arrival,
-        platform_name
+        platform_name,
+        updated_at
     from {{ ref('stg_vinted_purchases') }}
+    cross join last_update lu
     where purchase_id is not null
+    and updated_at > lu.max_updated_at
 ),
 
 manual_purchases as (
@@ -25,9 +43,12 @@ manual_purchases as (
         tracking_code,
         expected_arrival,
         actual_arrival,
-        platform_name
+        platform_name,
+        updated_at
     from {{ ref('stg_manual_purchases') }}
+    cross join last_update lu
     where purchase_id is not null
+    and updated_at > lu.max_updated_at
 ),
 
 all_purchases as (
@@ -47,6 +68,7 @@ select
     p.expected_arrival,
     p.actual_arrival,
     null as source_geo_id,
-    current_timestamp as created_at
+    current_timestamp as created_at,
+    p.updated_at
 from all_purchases p
 left join {{ ref('platform') }} pl on p.platform_name = pl.platform_name

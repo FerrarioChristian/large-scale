@@ -92,6 +92,10 @@
                           │FK category_id├───┐
                           │   name      │   │
                           │   cex_box_id│   │
+                          │-- SCD Type 2 --│
+                          │ effective_dt│   │
+                          │ expiration_dt│  │
+                          │ is_current  │   │
                           └─────────────┘   │
                                             │
                           ┌─────────────┐   │

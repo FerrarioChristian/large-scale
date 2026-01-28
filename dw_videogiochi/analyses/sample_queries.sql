@@ -61,20 +61,19 @@ order by g.shipping_zone, net_profit desc;
 
 
 -- =============================================
--- Q4: Segmentazione clienti
+-- Q4: Clienti per revenue (senza dimensione cliente)
 -- =============================================
 select
-    c.customer_segment,
-    count(distinct c.customer_sk) as num_customers,
+    f.customer_id,
+    count(distinct f.sale_id) as total_orders,
     sum(f.quantity) as total_items_purchased,
-    sum(f.sale_price) as total_revenue,
+    sum(f.sale_price) as lifetime_value,
     sum(f.net_profit) as total_profit,
-    round(avg(c.lifetime_value), 2) as avg_ltv,
-    round(sum(f.sale_price) / nullif(count(distinct c.customer_sk), 0), 2) as revenue_per_customer
+    round(avg(f.sale_price), 2) as avg_order_value
 from {{ ref('fact_sales') }} f
-join {{ ref('dim_cliente') }} c on f.customer_sk = c.customer_sk
-group by c.customer_segment
-order by total_profit desc;
+where f.customer_id is not null
+group by f.customer_id
+order by lifetime_value desc;
 
 
 -- =============================================

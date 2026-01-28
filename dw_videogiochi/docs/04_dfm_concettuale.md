@@ -32,20 +32,21 @@
 │                       BUS MATRIX                                  │
 └───────────────────────────────────────────────────────────────────┘
 
-Processo         │ Tempo │ Prodotto │ Cliente │ Piattaf. │ Geograf.
-─────────────────┼───────┼──────────┼─────────┼──────────┼─────────
-1. VENDITE       │   X   │    X     │    X    │     X    │    X
-2. ACQUISTI      │   X   │    X     │    -    │     X    │    X
-3. MAGAZZINO     │   X   │    X     │    -    │     -    │    -
-4. RESI          │   X   │    X     │    X    │     X    │    -
+Processo         │ Tempo │ Prodotto │ Piattaf. │ Geograf.
+─────────────────┼───────┼──────────┼──────────┼─────────
+1. VENDITE       │   X   │    X     │     X    │    X
+2. ACQUISTI      │   X   │    X     │     X    │    X
+3. MAGAZZINO     │   X   │    X     │     -    │    -
+4. RESI          │   X   │    X     │     X    │    -
 ```
 
 **Dimensioni Conformi:**
 - ✅ **Tempo**: Condivisa tra tutti i processi
 - ✅ **Prodotto**: Stessa dimensione per vendite, acquisti, magazzino
 - ✅ **Piattaforma**: Conforme tra vendite e acquisti
-- ⚠️ **Cliente**: Solo per vendite e resi (acquisti da fornitori non hanno cliente)
 - ⚠️ **Geografia**: Ruolo diverso (destinazione vendita vs origine acquisto)
+
+**Note:** Il cliente è gestito come degenerate dimension (`customer_id` in FACT_SALES)
 
 **Focus progetto:** Processi 1 e 2 (Vendite e Acquisti)
 
@@ -74,7 +75,6 @@ Sale ID 997: vendita di 2 tastiere
 |------------|-------|---------------------|-----------|
 | **DIM_TEMPO** | Data/ora vendita | 2920 giorni (2020-2027) | ✅ Sì |
 | **DIM_PRODOTTO** | Prodotto venduto | ~500 prodotti | ✅ Sì |
-| **DIM_CLIENTE** | Acquirente | ~1000 clienti | ✅ Sì |
 | **DIM_PIATTAFORMA** | Canale vendita | ~5 piattaforme | ✅ Sì |
 | **DIM_GEOGRAFIA** | Destinazione spedizione | ~50 paesi | ✅ Sì |
 
@@ -115,22 +115,23 @@ Attributi della transazione che non giustificano una dimensione separata:
 |-----------|------|-------------|
 | **sale_id** | INTEGER | ID transazione di vendita |
 | **sale_item_id** | INTEGER | ID riga vendita |
+| **customer_id** | INTEGER | ID cliente (degenerate dimension) |
 
 #### Albero degli Attributi
 
 ```
                     FACT_SALES
                         │
-        ┌───────────────┼───────────────┬──────────────┬─────────────┐
-        │               │               │              │             │
-    DIM_TEMPO      DIM_PRODOTTO    DIM_CLIENTE   DIM_PIATTAF.  DIM_GEOGRAF.
-        │               │               │              │             │
-    ┌───┴───┐       ┌───┴───┐      ┌───┴───┐     ┌───┴───┐    ┌────┴────┐
-   Anno  Mese     Categoria     Segmento       Tipo        Zona
-    │      │          │             │            │            │
-  Trim  Settim    Prodotto      Cliente     Piattaforma   Paese
-    │      │                                                 │
-  Mese  Giorno                                            Città
+        ┌───────────────┼───────────────┬─────────────┐
+        │               │               │             │
+    DIM_TEMPO      DIM_PRODOTTO    DIM_PIATTAF.  DIM_GEOGRAF.
+        │               │               │             │
+    ┌───┴───┐       ┌───┴───┐      ┌───┴───┐    ┌────┴────┐
+   Anno  Mese     Categoria       Tipo        Zona
+    │      │          │             │            │
+  Trim  Settim    Prodotto     Piattaforma   Paese
+    │      │                                    │
+  Mese  Giorno                               Città
     │
   Giorno
 ```
@@ -273,50 +274,7 @@ product_sk | product_id | product_name | cex_sell_price | effective_date | expir
 
 ---
 
-### 4.4.3 DIM_CLIENTE
-
-**Tipo:** Dimensione conforme, SCD Type 2
-
-**Granularità:** Cliente individuale
-
-**Gerarchia:**
-```
-Segmento (PROSPECT, NEW, RETURNING, VIP)
- └─ Cliente
-```
-
-**Attributi:**
-
-| Tipo | Attributi |
-|------|-----------|
-| **Identificativi** | customer_sk (surrogate), customer_id (natural), username |
-| **Contatti** | email, phone |
-| **Segmentazione** | customer_segment (PROSPECT, NEW, RETURNING, VIP) |
-| **Metriche** | first_purchase_date, lifetime_value, total_orders |
-| **SCD Type 2** | effective_date, expiration_date, is_current |
-
-**Regole Segmentazione:**
-```sql
-customer_segment = CASE
-    WHEN total_orders = 0 THEN 'PROSPECT'
-    WHEN total_orders = 1 THEN 'NEW'
-    WHEN total_orders >= 10 OR lifetime_value >= 500 THEN 'VIP'
-    ELSE 'RETURNING'
-END
-```
-
-**SCD Type 2:**
-```
-customer_sk | customer_id | username  | segment   | total_orders | is_current
-------------|-------------|-----------|-----------|--------------|------------
-100         | 922         | prisoner  | NEW       | 1            | false
-101         | 922         | prisoner  | RETURNING | 3            | false
-102         | 922         | prisoner  | VIP       | 12           | true
-```
-
----
-
-### 4.4.4 DIM_PIATTAFORMA
+### 4.4.3 DIM_PIATTAFORMA
 
 **Tipo:** Dimensione conforme statica
 
@@ -350,7 +308,7 @@ platform_sk | platform_id | platform_name | platform_type | commission_rate
 
 ---
 
-### 4.4.5 DIM_GEOGRAFIA
+### 4.4.4 DIM_GEOGRAFIA
 
 **Tipo:** Dimensione conforme
 
@@ -448,7 +406,6 @@ GROUP BY c.category_name
 |------------|-------------|----------|------|
 | DIM_TEMPO | 2920 | Statica | Pre-popolata 2020-2027 |
 | DIM_PRODOTTO | ~500 | +50/anno | Nuovi giochi |
-| DIM_CLIENTE | ~1000 | +200/anno | Nuovi clienti |
 | DIM_PIATTAFORMA | 5 | Rara | Stabile |
 | DIM_GEOGRAFIA | ~50 | +5/anno | Nuovi paesi |
 
@@ -482,23 +439,24 @@ GROUP BY c.category_name
                         └────────┬────────┘
                                  │
 ┌─────────────────┐              │              ┌─────────────────┐
-│ DIM_PRODOTTO    │              │              │  DIM_CLIENTE    │
+│ DIM_PRODOTTO    │              │              │  DIM_GEOGRAFIA  │
 ├─────────────────┤              │              ├─────────────────┤
-│PK product_sk    │              │              │PK customer_sk   │
-│   product_name  │◄─────┐       │       ┌─────►│   username      │
-│   category_name │      │       │       │      │   segment       │
-│   cex_sell_price│      │       │       │      │   lifetime_value│
-│   (SCD Type 2)  │      │       │       │      │   (SCD Type 2)  │
-└─────────────────┘      │       │       │      └─────────────────┘
-                         │       │       │
+│PK product_sk    │              │              │PK geography_sk  │
+│   product_name  │◄─────┐       │       ┌─────►│   country_name  │
+│   category_name │      │       │       │      │   city          │
+│   cex_sell_price│      │       │       │      │   shipping_zone │
+│   (SCD Type 2)  │      │       │       │      └─────────────────┘
+└─────────────────┘      │       │       │
                          │  ┌────▼───────▼────┐
                          │  │   FACT_SALES    │
                          │  ├─────────────────┤
                          └──┤FK product_sk    │
-                            │FK customer_sk   │
                             │FK date_sk       │
                          ┌──┤FK platform_sk   │
                          │  │FK geography_sk  │
+                         │  │                 │
+                         │  │DD customer_id   │ ◄── Degenerate Dim
+                         │  │DD sale_id       │
                          │  │                 │
                          │  │  sale_price     │ ◄── Misure Additive
                          │  │  unit_cost      │
@@ -508,16 +466,16 @@ GROUP BY c.category_name
                          │  │  quantity       │
                          │  │                 │
                          │  │  days_inventory │ ◄── Semi-additiva
-                         │  └─────────┬───────┘
-                         │            │
-┌─────────────────┐      │            │      ┌─────────────────┐
-│DIM_PIATTAFORMA  │      │            │      │  DIM_GEOGRAFIA  │
-├─────────────────┤      │            │      ├─────────────────┤
-│PK platform_sk   │◄─────┘            └─────►│PK geography_sk  │
-│   platform_name │                           │   country_name  │
-│   platform_type │                           │   city          │
-│   commission_rate│                          │   shipping_zone │
-└─────────────────┘                           └─────────────────┘
+                         │  └─────────────────┘
+                         │
+┌─────────────────┐      │
+│DIM_PIATTAFORMA  │      │
+├─────────────────┤      │
+│PK platform_sk   │◄─────┘
+│   platform_name │
+│   platform_type │
+│   commission_rate│
+└─────────────────┘
 
 
 ┌──────────────────────────────────────────────────────────────────┐

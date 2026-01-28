@@ -1,4 +1,7 @@
-{{ config(materialized='table') }}
+{{ config(
+    materialized='incremental',
+    unique_key='price_id'
+) }}
 
 with prices as (
     select
@@ -32,6 +35,11 @@ select
     exchange_price,
     sell_price,
     recorded_at,
-    current_timestamp as created_at
+    current_timestamp as created_at,
+    recorded_at as updated_at
 from prices_with_product
 where product_id is not null
+
+{% if is_incremental() %}
+and recorded_at > (select coalesce(max(recorded_at), '0001-01-01') from {{ this }})
+{% endif %}
