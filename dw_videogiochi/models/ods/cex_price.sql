@@ -1,6 +1,7 @@
 {{ config(
     materialized='incremental',
-    unique_key='price_id'
+    unique_key='price_id',
+    on_schema_change='append_new_columns'
 ) }}
 
 with prices as (
@@ -34,9 +35,9 @@ select
     cash_price,
     exchange_price,
     sell_price,
-    recorded_at,
-    current_timestamp as created_at,
-    recorded_at as updated_at
+    recorded_at::timestamp as recorded_at,
+    current_timestamp::timestamp as created_at,
+    recorded_at::timestamp as updated_at
 from prices_with_product
 where product_id is not null
 

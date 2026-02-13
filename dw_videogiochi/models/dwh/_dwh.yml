@@ -3,178 +3,357 @@ version: 2
 models:
   - name: dim_tempo
     description: "Time dimension - calendar dates from 2020 to 2027"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: date_sk
+        data_type: integer
         description: "Surrogate key (YYYYMMDD format)"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: full_date
+        data_type: date
         description: "Full date value"
         tests:
           - not_null
+      - name: day_of_week
+        data_type: bigint
+        description: "Day of week (1-7)"
       - name: day_name
+        data_type: varchar
         description: "Day of week name"
+      - name: day_of_month
+        data_type: bigint
+        description: "Day of month"
+      - name: week_of_year
+        data_type: bigint
+        description: "Week number of year"
+      - name: month_number
+        data_type: bigint
+        description: "Month number (1-12)"
       - name: month_name
+        data_type: varchar
         description: "Month name"
       - name: quarter
+        data_type: bigint
         description: "Quarter (1-4)"
       - name: year
+        data_type: bigint
         description: "Year"
       - name: is_weekend
+        data_type: boolean
         description: "True if Saturday or Sunday"
+      - name: is_holiday
+        data_type: boolean
+        description: "True if holiday"
 
   - name: dim_prodotto
     description: "Product dimension - denormalized with category and CEX prices"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: product_sk
+        data_type: bigint
         description: "Surrogate key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: product_id
+        data_type: integer
         description: "Natural key from source"
         tests:
           - not_null
       - name: product_name
+        data_type: varchar
         description: "Product name"
         tests:
           - not_null
+      - name: category_id
+        data_type: integer
+        description: "Category ID"
       - name: category_name
+        data_type: varchar
         description: "Denormalized category name"
+      - name: sku
+        data_type: varchar
+        description: "Stock Keeping Unit"
+      - name: cex_box_id
+        data_type: varchar
+        description: "CEX Box Identifier"
+      - name: shop_price
+        data_type: decimal(10,2)
+        description: "Shop selling price"
       - name: cex_cash_price
+        data_type: decimal(10,2)
         description: "Latest CEX cash buy price"
+      - name: cex_exchange_price
+        data_type: decimal(10,2)
+        description: "Latest CEX exchange price"
       - name: cex_sell_price
+        data_type: decimal(10,2)
         description: "Latest CEX sell price"
+      - name: effective_date
+        data_type: date
+        description: "SCD Type 2 - effective start date"
+      - name: expiration_date
+        data_type: date
+        description: "SCD Type 2 - expiration date"
       - name: is_current
+        data_type: boolean
         description: "SCD Type 2 - current record flag"
 
   - name: dim_piattaforma
     description: "Platform dimension - sales/purchase channels"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: platform_sk
+        data_type: bigint
         description: "Surrogate key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: platform_id
+        data_type: integer
         description: "Natural key"
         tests:
           - not_null
       - name: platform_name
+        data_type: varchar
         description: "Platform name (Vinted, eBay, etc.)"
         tests:
           - not_null
       - name: platform_type
+        data_type: varchar
         description: "MARKETPLACE or STORE"
       - name: commission_rate
+        data_type: decimal(5,4)
         description: "Platform commission percentage"
 
   - name: dim_geografia
     description: "Geography dimension - shipping destinations"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: geography_sk
+        data_type: bigint
         description: "Surrogate key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
+      - name: geo_id
+        data_type: bigint
+        description: "Source ID"
       - name: country_code
+        data_type: varchar
         description: "ISO 2-letter country code"
         tests:
           - not_null
       - name: country_name
+        data_type: varchar
         description: "Full country name"
       - name: city
+        data_type: varchar
         description: "City name"
+      - name: postal_code
+        data_type: varchar
+        description: "Postal code"
       - name: shipping_zone
+        data_type: varchar
         description: "NAZIONALE, EU, or EXTRA_EU"
 
   - name: fact_sales
     description: "Sales fact table - one row per item sold"
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
     columns:
       - name: sale_line_sk
+        data_type: bigint
         description: "Surrogate primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: date_sk
+        data_type: integer
         description: "FK to dim_tempo"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_tempo')
+            to_columns: [date_sk]
         tests:
           - not_null
       - name: product_sk
+        data_type: bigint
         description: "FK to dim_prodotto"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_prodotto')
+            to_columns: [product_sk]
         tests:
           - not_null
-      - name: customer_id
-        description: "Degenerate dimension - customer ID"
       - name: platform_sk
+        data_type: bigint
         description: "FK to dim_piattaforma"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_piattaforma')
+            to_columns: [platform_sk]
         tests:
           - not_null
       - name: geography_sk
+        data_type: bigint
         description: "FK to dim_geografia"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_geografia')
+            to_columns: [geography_sk]
       - name: sale_id
+        data_type: integer
         description: "Degenerate dimension - sale transaction ID"
+      - name: sale_item_id
+        data_type: bigint
+        description: "Source Line ID"
+      - name: customer_id
+        data_type: integer
+        description: "Degenerate dimension - customer ID"
       - name: sale_price
+        data_type: decimal(10,2)
         description: "Selling price for this item"
         tests:
           - not_null
       - name: unit_cost
+        data_type: decimal(12,2)
         description: "Original purchase cost"
       - name: gross_profit
+        data_type: decimal(13,2)
         description: "sale_price - unit_cost"
       - name: fees
+        data_type: double
         description: "Allocated platform fees"
       - name: packaging_cost
+        data_type: double
         description: "Allocated packaging costs"
+      - name: sponsorship_cost
+        data_type: double
+        description: "Allocated sponsorship costs"
       - name: shipping_cost
+        data_type: double
         description: "Allocated shipping costs"
       - name: net_profit
+        data_type: double
         description: "Final profit after all costs"
       - name: quantity
+        data_type: integer
         description: "Always 1 (atomic grain)"
       - name: days_in_inventory
+        data_type: bigint
         description: "Days from purchase to sale"
+      - name: updated_at
+        data_type: timestamp
+        description: "Last update timestamp"
 
   - name: fact_purchases
     description: "Purchases fact table - one row per item purchased"
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
     columns:
       - name: purchase_line_sk
+        data_type: bigint
         description: "Surrogate primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: purchase_date_sk
+        data_type: integer
         description: "FK to dim_tempo (purchase date)"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_tempo')
+            to_columns: [date_sk]
         tests:
           - not_null
       - name: arrival_date_sk
+        data_type: integer
         description: "FK to dim_tempo (arrival date)"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_tempo')
+            to_columns: [date_sk]
       - name: product_sk
+        data_type: bigint
         description: "FK to dim_prodotto"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_prodotto')
+            to_columns: [product_sk]
         tests:
           - not_null
       - name: platform_sk
+        data_type: bigint
         description: "FK to dim_piattaforma"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_piattaforma')
+            to_columns: [platform_sk]
         tests:
           - not_null
       - name: supplier_geo_sk
+        data_type: bigint
         description: "FK to dim_geografia (supplier location)"
+        constraints:
+          - type: foreign_key
+            to: ref('dim_geografia')
+            to_columns: [geography_sk]
       - name: purchase_id
+        data_type: integer
         description: "Degenerate dimension - purchase order ID"
       - name: item_id
+        data_type: integer
         description: "Degenerate dimension - inventory item ID"
+      - name: order_number
+        data_type: varchar
+        description: "Order Number"
       - name: unit_price
+        data_type: decimal(10,2)
         description: "Purchase price for this item"
         tests:
           - not_null
       - name: quantity
+        data_type: integer
         description: "Always 1 (atomic grain)"
       - name: days_to_arrival
+        data_type: bigint
         description: "Days from order to delivery"
       - name: arrival_delay
+        data_type: bigint
         description: "Days late (negative = early)"
       - name: purchase_status
+        data_type: varchar
         description: "INCOMING, AVAILABLE, CANCELED"
       - name: item_status
+        data_type: varchar
         description: "INCOMING, AVAILABLE, SOLD"
+      - name: updated_at
+        data_type: timestamp
+        description: "Last update timestamp"

@@ -17,6 +17,10 @@ models:
         description: "Total sale price in EUR"
       - name: customer_id
         description: "Foreign key to customer"
+        tests:
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
 
   - name: stg_vinted_purchases
     description: "Staging model for Vinted purchase transactions"
@@ -46,6 +50,9 @@ models:
         description: "Foreign key to sale"
         tests:
           - not_null
+          - relationships:
+              to: ref('stg_vinted_sales')
+              field: sale_id
       - name: sale_price
         description: "Sale price for this item"
       - name: unit_cost
@@ -62,6 +69,9 @@ models:
         description: "Foreign key to purchase"
         tests:
           - not_null
+          - relationships:
+              to: ref('stg_vinted_purchases')
+              field: purchase_id
       - name: unit_price
         description: "Purchase price for this item"
       - name: item_status
@@ -167,3 +177,6 @@ models:
         description: "Foreign key to category"
         tests:
           - not_null
+          - relationships:
+              to: ref('stg_categories')
+              field: category_id

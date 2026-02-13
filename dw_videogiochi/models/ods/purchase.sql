@@ -1,6 +1,7 @@
 {{ config(
     materialized='incremental',
-    unique_key='purchase_id'
+    unique_key='purchase_id',
+    on_schema_change='append_new_columns'
 ) }}
 
 {% if is_incremental() %}
@@ -68,7 +69,7 @@ select
     p.expected_arrival,
     p.actual_arrival,
     null as source_geo_id,
-    current_timestamp as created_at,
-    p.updated_at
+    current_timestamp::timestamp as created_at,
+    p.updated_at::timestamp as updated_at
 from all_purchases p
 left join {{ ref('platform') }} pl on p.platform_name = pl.platform_name

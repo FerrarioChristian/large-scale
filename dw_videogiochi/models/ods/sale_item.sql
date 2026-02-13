@@ -27,10 +27,11 @@ all_items as (
 )
 
 select
-    row_number() over (order by sale_id, item_id) as sale_item_id,
-    sale_id,
-    item_id,
-    sale_price,
-    sold_at,
-    current_timestamp as created_at
-from all_items
+    row_number() over (order by s.sale_id, s.item_id) as sale_item_id,
+    s.sale_id,
+    coalesce(pi.item_id, -1) as item_id,
+    s.sale_price,
+    s.sold_at::timestamp as sold_at,
+    current_timestamp::timestamp as created_at
+from all_items s
+left join {{ ref('purchase_item') }} pi on s.item_id = pi.item_id

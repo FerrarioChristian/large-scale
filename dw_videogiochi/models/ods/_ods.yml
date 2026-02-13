@@ -3,177 +3,436 @@ version: 2
 models:
   - name: category
     description: "Normalized category dimension - all product categories"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: category_id
+        data_type: integer
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: category_name
+        data_type: varchar
         description: "Category name (e.g., Videogiochi, Controller)"
         tests:
           - not_null
+      - name: created_at
+        data_type: timestamp
+        description: "Timestamp when record was created"
 
   - name: platform
     description: "Sales/purchase platforms (Vinted, eBay, Shopify, etc.)"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: platform_id
+        data_type: integer
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: platform_name
+        data_type: varchar
         description: "Platform name"
         tests:
           - not_null
       - name: platform_type
+        data_type: varchar
         description: "Type: MARKETPLACE, STORE"
       - name: commission_rate
+        data_type: decimal(5,4)
         description: "Platform commission rate"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
 
   - name: geography
     description: "Geographic locations for shipping"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: geo_id
+        data_type: integer
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: country_code
+        data_type: varchar
         description: "ISO 2-letter country code"
         tests:
           - not_null
+      - name: country_name
+        data_type: varchar
+        description: "Full country name"
+      - name: city
+        data_type: varchar
+        description: "City name"
+      - name: postal_code
+        data_type: varchar
+        description: "Postal code"
       - name: shipping_zone
+        data_type: varchar
         description: "NAZIONALE, EU, EXTRA_EU"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
 
   - name: customer
     description: "Customer master data"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: customer_id
+        data_type: integer
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: username
+        data_type: varchar
         description: "Customer username"
+      - name: email
+        data_type: varchar
+        description: "Customer email"
+      - name: phone
+        data_type: varchar
+        description: "Customer phone"
       - name: source_platform
+        data_type: varchar
         description: "Platform where customer was first seen"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
 
   - name: product
     description: "Product catalog - video games and accessories"
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
     columns:
       - name: product_id
+        data_type: integer
         description: "Primary key (from ProductModel)"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: product_name
+        data_type: varchar
         description: "Product title"
         tests:
           - not_null
       - name: category_id
+        data_type: integer
         description: "FK to category"
+        constraints:
+          - type: foreign_key
+            to: ref('category')
+            to_columns: [category_id]
+      - name: sku
+        data_type: varchar
+        description: "SKU"
       - name: cex_box_id
+        data_type: varchar
         description: "CEX barcode/EAN"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
+      - name: updated_at
+        data_type: timestamp
+        description: "Record update timestamp"
 
   - name: purchase
     description: "Purchase orders from suppliers"
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
     columns:
       - name: purchase_id
+        data_type: integer
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: platform_id
+        data_type: integer
         description: "FK to platform"
+        constraints:
+          - type: foreign_key
+            to: ref('platform')
+            to_columns: [platform_id]
+      - name: order_number
+        data_type: varchar
+        description: "Order number from source"
       - name: purchase_date
+        data_type: timestamp
         description: "Order date"
         tests:
           - not_null
+      - name: total_amount
+        data_type: decimal(10,2)
+        description: "Total purchase amount"
       - name: status
+        data_type: varchar
         description: "INCOMING, AVAILABLE, CANCELED"
+      - name: tracking_code
+        data_type: varchar
+        description: "Tracking code"
+      - name: expected_arrival
+        data_type: date
+        description: "Expected arrival date"
+      - name: actual_arrival
+        data_type: date
+        description: "Actual arrival date"
+      - name: source_geo_id
+        data_type: integer
+        description: "Supplier location ID"
+        constraints:
+          - type: foreign_key
+            to: ref('geography')
+            to_columns: [geo_id]
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
+      - name: updated_at
+        data_type: timestamp
+        description: "Record update timestamp"
 
   - name: purchase_item
     description: "Individual items in purchase orders"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: item_id
+        data_type: integer
         description: "Primary key - inventory item ID"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: purchase_id
+        data_type: integer
         description: "FK to purchase"
+        constraints:
+          - type: foreign_key
+            to: ref('purchase')
+            to_columns: [purchase_id]
       - name: product_id
+        data_type: integer
         description: "FK to product"
+        constraints:
+          - type: foreign_key
+            to: ref('product')
+            to_columns: [product_id]
       - name: unit_price
+        data_type: decimal(10,2)
         description: "Purchase price"
       - name: status
+        data_type: varchar
         description: "INCOMING, AVAILABLE, SOLD"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
+      - name: updated_at
+        data_type: timestamp
+        description: "Record update timestamp"
 
   - name: sale
     description: "Sales transactions"
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
     columns:
       - name: sale_id
+        data_type: integer
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: platform_id
+        data_type: integer
         description: "FK to platform"
+        constraints:
+          - type: foreign_key
+            to: ref('platform')
+            to_columns: [platform_id]
       - name: customer_id
+        data_type: integer
         description: "FK to customer"
+        constraints:
+          - type: foreign_key
+            to: ref('customer')
+            to_columns: [customer_id]
       - name: sale_date
+        data_type: timestamp
         description: "Sale date"
         tests:
           - not_null
       - name: total_amount
+        data_type: decimal(10,2)
         description: "Total sale amount"
       - name: fees
+        data_type: decimal(10,2)
         description: "Platform fees"
+      - name: packaging_cost
+        data_type: decimal(10,2)
+        description: "Packaging cost"
+      - name: sponsorship_cost
+        data_type: decimal(10,2)
+        description: "Sponsorship cost"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
+      - name: updated_at
+        data_type: timestamp
+        description: "Record update timestamp"
 
   - name: sale_item
     description: "Individual items sold"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: sale_item_id
+        data_type: bigint
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: sale_id
+        data_type: integer
         description: "FK to sale"
+        constraints:
+          - type: foreign_key
+            to: ref('sale')
+            to_columns: [sale_id]
       - name: item_id
+        data_type: integer
         description: "FK to purchase_item (inventory)"
+        constraints:
+          - type: foreign_key
+            to: ref('purchase_item')
+            to_columns: [item_id]
       - name: sale_price
+        data_type: decimal(10,2)
         description: "Selling price"
+      - name: sold_at
+        data_type: timestamp
+        description: "Time of sale for this item"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
 
   - name: shipping
     description: "Shipping information for sales"
+    config:
+      contract:
+        enforced: true
     columns:
       - name: shipping_id
+        data_type: integer
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: sale_id
+        data_type: integer
         description: "FK to sale"
-      - name: dest_geo_id
-        description: "FK to geography"
+        constraints:
+          - type: foreign_key
+            to: ref('sale')
+            to_columns: [sale_id]
       - name: tracking_code
+        data_type: varchar
         description: "Tracking number"
+      - name: carrier
+        data_type: varchar
+        description: "Carrier name"
+      - name: dest_geo_id
+        data_type: integer
+        description: "FK to geography"
+        constraints:
+          - type: foreign_key
+            to: ref('geography')
+            to_columns: [geo_id]
+      - name: price
+        data_type: decimal(10,2)
+        description: "Shipping cost"
+      - name: shipped_at
+        data_type: timestamp
+        description: "Shipped timestamp"
+      - name: delivered_at
+        data_type: timestamp
+        description: "Delivered timestamp"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
 
   - name: cex_price
     description: "Historical CEX prices"
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
     columns:
       - name: price_id
+        data_type: integer
         description: "Primary key"
+        constraints:
+          - type: primary_key
         tests:
           - unique
           - not_null
       - name: product_id
+        data_type: integer
         description: "FK to product"
+        constraints:
+          - type: foreign_key
+            to: ref('product')
+            to_columns: [product_id]
       - name: cash_price
+        data_type: decimal(10,2)
         description: "CEX cash buy price"
+      - name: exchange_price
+        data_type: decimal(10,2)
+        description: "CEX exchange price"
       - name: sell_price
+        data_type: decimal(10,2)
         description: "CEX sell price"
       - name: recorded_at
+        data_type: timestamp
         description: "Date of price snapshot"
+      - name: created_at
+        data_type: timestamp
+        description: "Record creation timestamp"
+      - name: updated_at
+        data_type: timestamp
+        description: "Record update timestamp"

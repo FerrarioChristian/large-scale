@@ -25,13 +25,13 @@ all_geographies as (
 )
 
 select
-    row_number() over (order by g.country_code, g.city) as geo_id,
+    row_number() over (order by g.country_code, g.city)::integer as geo_id,
     g.country_code,
     coalesce(cc.country_name, g.country_code) as country_name,
-    g.city,
-    g.postal_code,
+    g.city::varchar as city,
+    g.postal_code::varchar as postal_code,
     coalesce(cc.shipping_zone, 'EXTRA_EU') as shipping_zone,
-    current_timestamp as created_at
+    current_timestamp::timestamp as created_at
 from all_geographies g
 left join {{ ref('country_codes') }} cc on g.country_code = cc.country_code
 where g.country_code is not null

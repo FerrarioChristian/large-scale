@@ -1,6 +1,7 @@
 {{ config(
     materialized='incremental',
-    unique_key='sale_id'
+    unique_key='sale_id',
+    on_schema_change='append_new_columns'
 ) }}
 
 {% if is_incremental() %}
@@ -64,7 +65,7 @@ select
     s.fees,
     s.packaging_cost,
     s.sponsorship_cost,
-    current_timestamp as created_at,
-    s.updated_at
+    current_timestamp::timestamp as created_at,
+    s.updated_at::timestamp as updated_at
 from all_sales s
 left join {{ ref('platform') }} pl on s.platform_name = pl.platform_name

@@ -36,6 +36,15 @@ select
     i.product_id,
     i.unit_price,
     coalesce(i.status, 'INCOMING') as status,
-    coalesce(i.created_at, current_timestamp) as created_at,
-    current_timestamp as updated_at
+    coalesce(i.created_at, current_timestamp)::timestamp as created_at,
+    current_timestamp::timestamp as updated_at
 from all_items i
+union all
+select
+    -1 as item_id,
+    null as purchase_id,
+    null as product_id,
+    0.0 as unit_price,
+    'UNKNOWN' as status,
+    '0001-01-01'::timestamp as created_at,
+    '0001-01-01'::timestamp as updated_at

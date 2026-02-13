@@ -1,0 +1,48 @@
+geography_sk,geo_id,country_code,country_name,city,postal_code,shipping_zone
+1,1,AT,Austria,,,EU
+2,2,Arabia Saudita,Arabia Saudita,,,EXTRA_EU
+3,3,Argentina,Argentina,,,EXTRA_EU
+4,4,Austria,Austria,,,EXTRA_EU
+5,5,BE,Belgio,,,EU
+6,6,Bosnia Erzegovina,Bosnia Erzegovina,,,EXTRA_EU
+7,7,Bulgaria,Bulgaria,,,EXTRA_EU
+8,8,Canada,Canada,,,EXTRA_EU
+9,9,Cipro,Cipro,,,EXTRA_EU
+10,10,Corea Del Sud,Corea Del Sud,,,EXTRA_EU
+11,11,Croazia,Croazia,,,EXTRA_EU
+12,12,DE,Germania,,,EU
+13,13,Danimarca,Danimarca,,,EXTRA_EU
+14,14,ES,Spagna,,,EU
+15,15,FR,Francia,,,EU
+16,16,Finlandia,Finlandia,,,EXTRA_EU
+17,17,Francia,Francia,,,EXTRA_EU
+18,18,Germania,Germania,,,EXTRA_EU
+19,19,Grecia,Grecia,,,EXTRA_EU
+20,20,IE,Irlanda,,,EU
+21,21,IL,IL,,,EXTRA_EU
+22,22,IT,Italia,,,NAZIONALE
+23,23,Irlanda,Irlanda,,,EXTRA_EU
+24,24,Israele,Israele,,,EXTRA_EU
+25,25,Italia,Italia,,,EXTRA_EU
+26,26,Libano,Libano,,,EXTRA_EU
+27,27,Malta,Malta,,,EXTRA_EU
+28,28,Messico,Messico,,,EXTRA_EU
+29,29,NL,Paesi Bassi,,,EU
+30,30,PT,Portogallo,,,EU
+31,31,Polonia,Polonia,,,EXTRA_EU
+32,32,Portogallo,Portogallo,,,EXTRA_EU
+33,33,Puerto Rico,Puerto Rico,,,EXTRA_EU
+34,34,Qatar,Qatar,,,EXTRA_EU
+35,35,Regno Unito,Regno Unito,,,EXTRA_EU
+36,36,Repubblica Ceca,Repubblica Ceca,,,EXTRA_EU
+37,37,Romania,Romania,,,EXTRA_EU
+38,38,Slovenia,Slovenia,,,EXTRA_EU
+39,39,Spagna,Spagna,,,EXTRA_EU
+40,40,Stati Uniti,Stati Uniti,,,EXTRA_EU
+41,41,Stati uniti,Stati uniti,,,EXTRA_EU
+42,42,Sudafrica,Sudafrica,,,EXTRA_EU
+43,43,Svezia,Svezia,,,EXTRA_EU
+44,44,Svizzera,Svizzera,,,EXTRA_EU
+45,45,Ungheria,Ungheria,,,EXTRA_EU
+46,46,italia,italia,,,EXTRA_EU
+-1,-1,NA,Unknown,Unknown,Unknown,Unknown

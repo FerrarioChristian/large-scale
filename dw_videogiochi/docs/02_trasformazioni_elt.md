@@ -20,7 +20,6 @@
 - ✅ dbt permette versioning SQL in Git
 - ✅ Trasformazioni incrementali (dbt run --select modified)
 - ✅ Test automatici integrati (dbt test)
-- ✅ Documentazione autogenerata
 
 ---
 
