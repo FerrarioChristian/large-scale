@@ -1,4 +1,7 @@
-{{ config(materialized='table') }}
+{{ config(
+    materialized='incremental',
+    unique_key='date_sk'
+) }}
 
 -- Generate a date spine from 2020 to 2027
 with date_spine as (
@@ -40,3 +43,6 @@ select
     is_weekend,
     false as is_holiday
 from dates
+{% if is_incremental() %}
+  where date_sk > (select max(date_sk) from {{ this }})
+{% endif %}

@@ -23,9 +23,11 @@ models:
     ods:
       +materialized: table
       +schema: ods
+      +on_schema_change: append_new_columns
     dwh:
       +materialized: table
       +schema: dwh
+      +on_schema_change: append_new_columns
 
 seeds:
   dw_videogiochi:

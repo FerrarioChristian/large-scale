@@ -1,4 +1,7 @@
-{{ config(materialized='table') }}
+{{ config(
+    materialized='incremental',
+    unique_key='item_id'
+) }}
 
 with vinted_items as (
     select
@@ -39,6 +42,9 @@ select
     coalesce(i.created_at, current_timestamp)::timestamp as created_at,
     current_timestamp::timestamp as updated_at
 from all_items i
+{% if is_incremental() %}
+    where item_id not in (select item_id from {{ this }})
+{% endif %}
 union all
 select
     -1 as item_id,
@@ -48,3 +54,6 @@ select
     'UNKNOWN' as status,
     '0001-01-01'::timestamp as created_at,
     '0001-01-01'::timestamp as updated_at
+{% if is_incremental() %}
+    where -1 not in (select item_id from {{ this }})
+{% endif %}

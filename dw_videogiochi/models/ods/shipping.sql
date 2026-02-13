@@ -1,4 +1,7 @@
-{{ config(materialized='table') }}
+{{ config(
+    materialized='incremental',
+    unique_key='shipping_id'
+) }}
 
 with vinted_shipping as (
     select
@@ -32,6 +35,12 @@ all_shipping as (
     select * from vinted_shipping
     union all
     select * from ebay_shipping
+),
+
+unique_geography as (
+    select geo_id, country_code
+    from {{ ref('geography') }}
+    qualify row_number() over (partition by country_code order by created_at desc) = 1
 )
 
 select
@@ -45,4 +54,7 @@ select
     s.delivered_at::timestamp as delivered_at,
     current_timestamp::timestamp as created_at
 from all_shipping s
-left join {{ ref('geography') }} g on s.destination = g.country_code
+left join unique_geography g on s.destination = g.country_code
+{% if is_incremental() %}
+    where shipping_id not in (select shipping_id from {{ this }})
+{% endif %}

@@ -74,7 +74,7 @@ facts as (
             when s.purchase_date is null then null 
             when s.sale_date is not null then date_diff('day', s.purchase_date::date, s.sale_date::date)
             else date_diff('day', s.purchase_date::date, current_date())
-        end as days_in_inventory
+        end as days_in_inventory,
         
         s.updated_at
 

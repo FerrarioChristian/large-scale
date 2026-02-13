@@ -1,6 +1,17 @@
-{{ config(materialized='table') }}
+{{ config(
+    materialized='incremental',
+    unique_key='product_id'
+) }}
 
-with products as (
+with max_sk as (
+    {% if is_incremental() %}
+        select coalesce(max(product_sk), 0) as max_val from {{ this }}
+    {% else %}
+        select 0 as max_val
+    {% endif %}
+),
+
+products as (
     select
         p.product_id,
         p.product_name,
@@ -34,7 +45,7 @@ products_with_prices as (
 )
 
 select
-    row_number() over (order by product_id) as product_sk,
+    row_number() over (order by product_id) + (select max_val from max_sk) as product_sk,
     product_id,
     product_name,
     category_id,
@@ -50,3 +61,6 @@ select
     date '9999-12-31' as expiration_date,
     true as is_current
 from products_with_prices
+{% if is_incremental() %}
+  where product_id not in (select product_id from {{ this }})
+{% endif %}
