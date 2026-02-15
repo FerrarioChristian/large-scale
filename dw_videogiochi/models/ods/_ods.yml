@@ -427,6 +427,9 @@ models:
       - name: sell_price
         data_type: decimal(10,2)
         description: "CEX sell price"
+      - name: price_last_changed
+        data_type: timestamp
+        description: "Timestamp when price last changed"
       - name: recorded_at
         data_type: timestamp
         description: "Date of price snapshot"

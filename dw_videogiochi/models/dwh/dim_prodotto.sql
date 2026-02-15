@@ -30,6 +30,8 @@ latest_cex_prices as (
         cash_price as cex_cash_price,
         exchange_price as cex_exchange_price,
         sell_price as cex_sell_price,
+        recorded_at as cex_last_recorded_at,
+        price_last_changed as cex_price_last_changed,
         row_number() over (partition by product_id order by recorded_at desc) as rn
     from {{ ref('cex_price') }}
 ),
@@ -39,7 +41,9 @@ products_with_prices as (
         p.*,
         cp.cex_cash_price,
         cp.cex_exchange_price,
-        cp.cex_sell_price
+        cp.cex_sell_price,
+        cp.cex_last_recorded_at,
+        cp.cex_price_last_changed
     from products p
     left join latest_cex_prices cp on p.product_id = cp.product_id and cp.rn = 1
 )
@@ -56,6 +60,8 @@ select
     cex_cash_price,
     cex_exchange_price,
     cex_sell_price,
+    cex_last_recorded_at,
+    cex_price_last_changed,
     -- SCD Type 2 fields
     current_date as effective_date,
     date '9999-12-31' as expiration_date,

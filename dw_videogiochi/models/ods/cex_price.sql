@@ -12,7 +12,8 @@ with prices as (
         cash_price,
         exchange_price,
         sell_price,
-        recorded_at::date as recorded_at
+        recorded_at,
+        price_last_changed
     from {{ ref('stg_cex_prices') }}
 ),
 
@@ -24,7 +25,8 @@ prices_with_product as (
         p.cash_price,
         p.exchange_price,
         p.sell_price,
-        p.recorded_at
+        p.recorded_at,
+        p.price_last_changed
     from prices p
     left join {{ ref('product') }} prod on p.box_id = prod.cex_box_id
 )
@@ -35,9 +37,10 @@ select
     cash_price,
     exchange_price,
     sell_price,
-    recorded_at::timestamp as recorded_at,
+    recorded_at,
+    price_last_changed,
     current_timestamp::timestamp as created_at,
-    recorded_at::timestamp as updated_at
+    current_timestamp::timestamp as updated_at
 from prices_with_product
 where product_id is not null
 

@@ -16,40 +16,71 @@ with last_update as (
 ),
 {% endif %}
 
+all_sale_dates as (
+    -- Gather all sale dates from all channels linked by product_item_id
+    select product_item_id, sold_at as sale_date from {{ ref('stg_vinted_sale_items') }}
+    union all
+    select product_item_id, sold_at as sale_date from {{ ref('stg_ebay_sale_items') }}
+),
+
+all_purchase_items as (
+    -- Gather all purchase items to link item -> purchase_id
+    select purchase_id, product_item_id from {{ ref('stg_vinted_purchase_items') }}
+    union all
+    select purchase_id, product_item_id from {{ ref('stg_manual_purchase_items') }}
+),
+
+purchase_correction_map as (
+    select 
+        pi.purchase_id,
+        min(asd.sale_date) as first_sale_date
+    from all_purchase_items pi
+    join all_sale_dates asd on pi.product_item_id = asd.product_item_id
+    group by 1
+),
+
 vinted_purchases as (
     select
-        purchase_id,
-        order_number,
-        purchase_date,
-        total_price as total_amount,
-        purchase_status as status,
-        tracking_code,
-        expected_arrival,
-        actual_arrival,
-        platform_name,
-        updated_at
-    from {{ ref('stg_vinted_purchases') }}
+        p.purchase_id,
+        p.order_number,
+        case 
+            when pcm.first_sale_date < p.purchase_date then pcm.first_sale_date
+            else p.purchase_date
+        end as purchase_date,
+        p.total_price as total_amount,
+        p.purchase_status as status,
+        p.tracking_code,
+        p.expected_arrival,
+        p.actual_arrival,
+        p.platform_name,
+        p.updated_at
+    from {{ ref('stg_vinted_purchases') }} p
+    left join purchase_correction_map pcm on p.purchase_id = pcm.purchase_id
     cross join last_update lu
-    where purchase_id is not null
-    and updated_at > lu.max_updated_at
+    where p.purchase_id is not null
+    and p.updated_at > lu.max_updated_at
 ),
 
 manual_purchases as (
     select
-        purchase_id,
-        order_number,
-        purchase_date,
-        total_price as total_amount,
-        purchase_status as status,
-        tracking_code,
-        expected_arrival,
-        actual_arrival,
-        platform_name,
-        updated_at
-    from {{ ref('stg_manual_purchases') }}
+        p.purchase_id,
+        p.order_number,
+        case 
+            when pcm.first_sale_date < p.purchase_date then pcm.first_sale_date
+            else p.purchase_date
+        end as purchase_date,
+        p.total_price as total_amount,
+        p.purchase_status as status,
+        p.tracking_code,
+        p.expected_arrival,
+        p.actual_arrival,
+        p.platform_name,
+        p.updated_at
+    from {{ ref('stg_manual_purchases') }} p
+    left join purchase_correction_map pcm on p.purchase_id = pcm.purchase_id
     cross join last_update lu
-    where purchase_id is not null
-    and updated_at > lu.max_updated_at
+    where p.purchase_id is not null
+    and p.updated_at > lu.max_updated_at
 ),
 
 all_purchases as (

@@ -99,6 +99,12 @@ models:
       - name: cex_sell_price
         data_type: decimal(10,2)
         description: "Latest CEX sell price"
+      - name: cex_last_recorded_at
+        data_type: timestamp
+        description: "Timestamp of latest CEX price check"
+      - name: cex_price_last_changed
+        data_type: timestamp
+        description: "Timestamp when CEX price last changed"
       - name: effective_date
         data_type: date
         description: "SCD Type 2 - effective start date"
