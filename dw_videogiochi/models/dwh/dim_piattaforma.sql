@@ -13,8 +13,7 @@ select
     row_number() over (order by platform_id) + (select max_val from max_sk) as platform_sk,
     platform_id,
     platform_name,
-    platform_type::varchar as platform_type,
-    commission_rate
+    platform_type::varchar as platform_type
 from {{ ref('platform') }}
 {% if is_incremental() %}
   where platform_id not in (select platform_id from {{ this }})

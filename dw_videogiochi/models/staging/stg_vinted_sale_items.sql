@@ -1,9 +1,11 @@
 {{ config(materialized='view') }}
 
+-- Esplode gli items dalle vendite Vinted (dal JSON API)
+-- Ogni transazione ha un array order.items che viene unnested
+
 with sales as (
     select * from {{ ref('stg_vinted_sales') }}
-    where sale_items_json is not null
-      and sale_items_json != '[]'
+    where order_items is not null
 ),
 
 items_exploded as (
@@ -16,7 +18,7 @@ items_exploded as (
         s.sponsorship_cost,
         s.packaging_cost,
         s.shipping_price,
-        unnest(from_json(s.sale_items_json, '["JSON"]')) as item_json
+        unnest(s.order_items) as item
     from sales s
 ),
 
@@ -30,14 +32,14 @@ items_parsed as (
         sponsorship_cost,
         packaging_cost,
         shipping_price,
-        json_extract_string(item_json, '$.product_item_id')::int as product_item_id,
-        json_extract_string(item_json, '$.product_model_id')::int as product_model_id,
-        json_extract_string(item_json, '$.product_name') as product_name,
-        json_extract_string(item_json, '$.cex_box_id') as cex_box_id,
-        json_extract_string(item_json, '$.category_name') as category_name,
-        json_extract_string(item_json, '$.sale_price')::decimal(10,2) as sale_price,
-        json_extract_string(item_json, '$.unit_price')::decimal(10,2) as unit_cost,
-        json_extract_string(item_json, '$.sold_at')::timestamp as sold_at
+        item.id::bigint as product_item_id,
+        item.productModelId::int as product_model_id,
+        item.title as product_name,
+        item.cexBoxId as cex_box_id,
+        null as category_name,
+        item.price.amount::decimal(10,2) as sale_price,
+        0.00::decimal(10,2) as unit_cost,
+        sale_date as sold_at
     from items_exploded
 )
 

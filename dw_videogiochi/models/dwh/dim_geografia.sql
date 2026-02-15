@@ -1,6 +1,6 @@
 {{ config(
     materialized='incremental',
-    unique_key='geo_id'
+    unique_key='country_code'
 ) }}
 
 with geography as (
@@ -9,8 +9,7 @@ with geography as (
 
 final as (
     select
-        row_number() over (order by geo_id) as geography_sk,
-        geo_id,
+        row_number() over (order by country_code) as geography_sk,
         country_code,
         country_name,
         city,
@@ -24,7 +23,6 @@ final_union as (
     union all
     select
         -1::bigint as geography_sk,
-        -1::bigint as geo_id,
         'NA' as country_code,
         'Unknown' as country_name,
         'Unknown' as city,
@@ -42,7 +40,6 @@ max_sk as (
 
 select
     case when geography_sk = -1 then -1 else geography_sk + (select max_val from max_sk) end as geography_sk,
-    geo_id,
     country_code,
     country_name,
     city,
@@ -50,5 +47,5 @@ select
     shipping_zone
 from final_union
 {% if is_incremental() %}
-    where geo_id not in (select geo_id from {{ this }})
+    where country_code not in (select country_code from {{ this }})
 {% endif %}

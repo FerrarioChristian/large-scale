@@ -51,23 +51,24 @@ Lo schema logico del Data Warehouse segue il modello **Star Schema** con:
 │    category_id          │   │ FK date_sk             │   │    city             │
 │    category_name        │   │ FK product_sk          │   │    postal_code      │
 │    sku                  │   │ FK platform_sk         │   │    shipping_zone    │
-│    shop_price           │   │ FK geography_sk        │   └─────────────────────┘
-│    cex_cash_price       │   │                        │
-│    cex_sell_price       │   │ Degenerate Dims:       │
-│ -- SCD Type 2 --        │   │    sale_id             │
-│    effective_date       │   │    sale_item_id        │
-│    expiration_date      │   │    customer_id         │
-│    is_current           │   │                        │
-└─────────────────────────┘   │ Misure:                │
-                              │    sale_price          │
-┌─────────────────────────┐   │    unit_cost           │
-│   DIM_PIATTAFORMA       │   │    gross_profit        │
-├─────────────────────────┤   │    fees                │
-│ PK platform_sk          │◄──┤    packaging_cost      │
-│    platform_id          │   │    shipping_cost       │
-│    platform_name        │   │    net_profit          │
-│    platform_type        │   │    quantity            │
-│    commission_rate      │   │    days_in_inventory   │
+│    cex_box_id           │   │ FK geography_sk        │   └─────────────────────┘
+│    shop_price           │   │                        │
+│    cex_cash_price       │   │ Degenerate Dims:       │
+│    cex_exchange_price   │   │    sale_id             │
+│    cex_sell_price       │   │    sale_item_id        │
+│ -- SCD Type 2 --        │   │    customer_id         │
+│    effective_date       │   │                        │
+│    expiration_date      │   │ Misure:                │
+│    is_current           │   │    sale_price          │
+└─────────────────────────┘   │    unit_cost           │
+                              │    gross_profit        │
+┌─────────────────────────┐   │    fees                │
+│   DIM_PIATTAFORMA       │   │    packaging_cost      │
+├─────────────────────────┤   │    sponsorship_cost    │
+│ PK platform_sk          │◄──┤    shipping_cost       │
+│    platform_id          │   │    net_profit          │
+│    platform_name        │   │    quantity            │
+│    platform_type        │   │    days_in_inventory   │
 └─────────────────────────┘   └────────────────────────┘
 
 
@@ -87,12 +88,11 @@ Lo schema logico del Data Warehouse segue il modello **Star Schema** con:
 │   DIM_PIATTAFORMA       │   │ FK arrival_date_sk     │
 │   (stessa tabella)      │◄──┤ FK product_sk          │
 └─────────────────────────┘   │ FK platform_sk         │
-                              │ FK supplier_geo_sk     │
                               │                        │
-┌─────────────────────────┐   │ Degenerate Dims:       │
-│   DIM_GEOGRAFIA         │   │    purchase_id         │
-│   (stessa tabella)      │◄──┤    item_id             │
-└─────────────────────────┘   │    order_number        │
+                              │ Degenerate Dims:       │
+                              │    purchase_id         │
+                              │    item_id             │
+                              │    order_number        │
                               │                        │
                               │ Misure:                │
                               │    unit_price          │
@@ -118,42 +118,30 @@ CREATE TABLE main_dwh.dim_tempo (
     date_sk             INTEGER PRIMARY KEY,
 
     -- Attributi Data
-    full_date           DATE NOT NULL UNIQUE,
+    full_date           DATE NOT NULL,
 
     -- Attributi Giorno
-    day_of_week         SMALLINT NOT NULL,          -- 0=Domenica, 6=Sabato
-    day_name            VARCHAR(15) NOT NULL,       -- Lunedì, Martedì, ...
-    day_of_month        SMALLINT NOT NULL,          -- 1-31
-    day_of_year         SMALLINT NOT NULL,          -- 1-366
+    day_of_week         BIGINT,                     -- 0=Domenica, 6=Sabato
+    day_name            VARCHAR,                    -- Monday, Tuesday, ...
+    day_of_month        BIGINT,                     -- 1-31
 
     -- Attributi Settimana
-    week_of_year        SMALLINT NOT NULL,          -- 1-53
+    week_of_year        BIGINT,                     -- 1-53
 
     -- Attributi Mese
-    month_number        SMALLINT NOT NULL,          -- 1-12
-    month_name          VARCHAR(15) NOT NULL,       -- Gennaio, Febbraio, ...
-    month_abbr          VARCHAR(3) NOT NULL,        -- Gen, Feb, ...
+    month_number        BIGINT,                     -- 1-12
+    month_name          VARCHAR,                    -- January, February, ...
 
     -- Attributi Trimestre
-    quarter             SMALLINT NOT NULL,          -- 1-4
-    quarter_name        VARCHAR(10) NOT NULL,       -- Q1, Q2, Q3, Q4
+    quarter             BIGINT,                     -- 1-4
 
     -- Attributi Anno
-    year                SMALLINT NOT NULL,          -- 2020-2027
+    year                BIGINT,                     -- 2020-2027
 
     -- Flag Speciali
-    is_weekend          BOOLEAN NOT NULL,           -- TRUE se sabato/domenica
-    is_holiday          BOOLEAN NOT NULL,           -- TRUE se festivo
-    is_working_day      BOOLEAN NOT NULL,           -- TRUE se lavorativo
-
-    -- Audit
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    is_weekend          BOOLEAN,                    -- TRUE se sabato/domenica
+    is_holiday          BOOLEAN                     -- TRUE se festivo (predisposto)
 );
-
--- Indici per performance
-CREATE INDEX idx_dim_tempo_year_month ON main_dwh.dim_tempo(year, month_number);
-CREATE INDEX idx_dim_tempo_quarter ON main_dwh.dim_tempo(year, quarter);
-CREATE INDEX idx_dim_tempo_full_date ON main_dwh.dim_tempo(full_date);
 ```
 
 **Cardinalità stimata**: ~2.922 righe (2020-2027)
@@ -170,43 +158,31 @@ CREATE INDEX idx_dim_tempo_full_date ON main_dwh.dim_tempo(full_date);
 ```sql
 CREATE TABLE main_dwh.dim_prodotto (
     -- Surrogate Key
-    product_sk          SERIAL PRIMARY KEY,
+    product_sk          BIGINT PRIMARY KEY,
 
     -- Business Key
     product_id          INTEGER NOT NULL,
 
     -- Attributi Prodotto
-    product_name        VARCHAR(255) NOT NULL,
-    sku                 VARCHAR(50),
-
-    -- Categoria (denormalizzata - Star Schema)
-    category_id         INTEGER NOT NULL,
-    category_name       VARCHAR(100) NOT NULL,
+    product_name        VARCHAR NOT NULL,
+    category_id         INTEGER,
+    category_name       VARCHAR,                    -- Denormalizzato (Star Schema)
+    sku                 VARCHAR,
+    cex_box_id          VARCHAR,                    -- Identificativo CEX
 
     -- Prezzi Riferimento
-    shop_price          DECIMAL(10,2),              -- Nostro prezzo vendita "ufficiale"
-    cex_cash_price      DECIMAL(10,2),              -- Prezzo ritiro CEX
-    cex_sell_price      DECIMAL(10,2),              -- Prezzo vendita CEX
+    shop_price          DECIMAL(10,2),              -- Predisposto, non ancora popolato
+    cex_cash_price      DECIMAL(10,2),              -- Prezzo ritiro CEX (ultimo)
+    cex_exchange_price  DECIMAL(10,2),              -- Prezzo permuta CEX (ultimo)
+    cex_sell_price      DECIMAL(10,2),              -- Prezzo vendita CEX (ultimo)
+    cex_last_recorded_at    TIMESTAMP,              -- Ultimo check prezzi CEX
+    cex_price_last_changed  TIMESTAMP,              -- Ultimo cambio prezzo CEX
 
-    -- SCD Type 2 Fields
+    -- SCD Type 2 Fields (predisposto)
     effective_date      DATE NOT NULL,
     expiration_date     DATE NOT NULL,
-    is_current          BOOLEAN NOT NULL DEFAULT TRUE,
-
-    -- Audit
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    is_current          BOOLEAN NOT NULL
 );
-
--- Indici per performance
-CREATE INDEX idx_dim_prodotto_id_current ON main_dwh.dim_prodotto(product_id, is_current);
-CREATE INDEX idx_dim_prodotto_category ON main_dwh.dim_prodotto(category_name);
-CREATE INDEX idx_dim_prodotto_effective ON main_dwh.dim_prodotto(effective_date, expiration_date);
-
--- Constraint: solo una versione current per product_id
-CREATE UNIQUE INDEX idx_dim_prodotto_current_unique
-    ON main_dwh.dim_prodotto(product_id)
-    WHERE is_current = TRUE;
 ```
 
 **Cardinalità stimata**: ~800 prodotti × 1.5 versioni = ~1.200 righe
@@ -231,40 +207,32 @@ product_sk | product_id | product_name | cex_sell_price | effective_date | expir
 ```sql
 CREATE TABLE main_dwh.dim_piattaforma (
     -- Surrogate Key
-    platform_sk         SERIAL PRIMARY KEY,
+    platform_sk         BIGINT PRIMARY KEY,
 
     -- Business Key
-    platform_id         INTEGER NOT NULL UNIQUE,
+    platform_id         INTEGER NOT NULL,
 
     -- Attributi Piattaforma
-    platform_name       VARCHAR(50) NOT NULL,
-    platform_type       VARCHAR(20) NOT NULL,       -- MARKETPLACE, DIRECT, STORE
-
-    -- Metriche Platform
-    commission_rate     DECIMAL(5,4),               -- Es. 0.1200 = 12%
-    avg_shipping_days   INTEGER,
-
-    -- Audit
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    platform_name       VARCHAR NOT NULL,
+    platform_type       VARCHAR                     -- MARKETPLACE, DIRECT, STORE
 );
-
--- Indici
-CREATE INDEX idx_dim_piattaforma_type ON main_dwh.dim_piattaforma(platform_type);
 ```
 
 **Cardinalità stimata**: ~10 righe (poche piattaforme)
 
 **Esempio dati**:
 ```
-platform_sk | platform_id | platform_name | platform_type | commission_rate
-------------+-------------+---------------+---------------+----------------
-1           | 1           | Vinted        | MARKETPLACE   | 0.0500
-2           | 2           | eBay          | MARKETPLACE   | 0.1300
-3           | 3           | Subito        | DIRECT        | 0.0000
+platform_sk | platform_id | platform_name    | platform_type
+------------+-------------+------------------+---------------
+1           | 1           | Vinted           | MARKETPLACE
+2           | 2           | CEX              | MARKETPLACE
+3           | 3           | Ebay             | MARKETPLACE
+4           | 4           | Diretto          | DIRECT
+5           | 5           | Weloco           | MARKETPLACE
+6           | 6           | Le Magliettine   | STORE
 ```
 
-**Note**: Dimensione piccola, no SCD necessario (cambiamenti rari)
+**Note**: Dimensione piccola (~10 righe), no SCD necessario (cambiamenti rari)
 
 ---
 
@@ -273,31 +241,19 @@ platform_sk | platform_id | platform_name | platform_type | commission_rate
 ```sql
 CREATE TABLE main_dwh.dim_geografia (
     -- Surrogate Key
-    geography_sk        SERIAL PRIMARY KEY,
+    geography_sk        BIGINT PRIMARY KEY,
 
-    -- Attributi Geografia (denormalizzati - Star Schema)
-    country_code        CHAR(2) NOT NULL,
-    country_name        VARCHAR(100) NOT NULL,
-    city                VARCHAR(100),
-    postal_code         VARCHAR(20),
+    -- Chiave Naturale
+    country_code        VARCHAR NOT NULL,            -- ISO 2-letter code
+
+    -- Attributi Geografia
+    country_name        VARCHAR,
+    city                VARCHAR,
+    postal_code         VARCHAR,
 
     -- Zona Spedizione (denormalizzata)
-    shipping_zone       VARCHAR(20) NOT NULL,       -- NAZIONALE, EU, EXTRA_EU
-
-    -- Metriche Zone
-    avg_shipping_cost   DECIMAL(10,2),
-    avg_delivery_days   INTEGER,
-
-    -- Audit
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    -- Constraint
-    UNIQUE(country_code, city, postal_code)
+    shipping_zone       VARCHAR                      -- NAZIONALE, EU, EXTRA_EU
 );
-
--- Indici
-CREATE INDEX idx_dim_geografia_country ON main_dwh.dim_geografia(country_code);
-CREATE INDEX idx_dim_geografia_zone ON main_dwh.dim_geografia(shipping_zone);
 ```
 
 **Cardinalità stimata**: ~200 righe (combinazioni paese-città)
@@ -315,11 +271,13 @@ Shipping Zone → Paese → Città
 ```
 geography_sk | country_code | country_name | city    | shipping_zone
 -------------+--------------+--------------+---------+--------------
-1            | IT           | Italia       | Milano  | NAZIONALE
-2            | IT           | Italia       | Roma    | NAZIONALE
-3            | FR           | Francia      | Parigi  | EU
-4            | US           | Stati Uniti  | NULL    | EXTRA_EU
+-1           | NA           | Unknown      | Unknown | Unknown        ← Sentinella
+ 1           | AT           | Austria      | NULL    | EU
+15           | IT           | Italia       | NULL    | NAZIONALE
+31           | US           | Stati Uniti  | NULL    | EXTRA_EU
 ```
+
+> **Nota:** Include un record sentinella (geography_sk = -1) per gestire FK con valore sconosciuto.
 
 ---
 
@@ -330,57 +288,36 @@ geography_sk | country_code | country_name | city    | shipping_zone
 ```sql
 CREATE TABLE main_dwh.fact_sales (
     -- Surrogate Key
-    sale_line_sk        BIGSERIAL PRIMARY KEY,
+    sale_line_sk        BIGINT PRIMARY KEY,
 
     -- Foreign Keys to Dimensions
-    date_sk             INTEGER NOT NULL,
-    product_sk          INTEGER NOT NULL,
-    platform_sk         INTEGER NOT NULL,
-    geography_sk        INTEGER NOT NULL,
+    date_sk             INTEGER NOT NULL REFERENCES dim_tempo(date_sk),
+    product_sk          BIGINT NOT NULL REFERENCES dim_prodotto(product_sk),
+    platform_sk         BIGINT NOT NULL REFERENCES dim_piattaforma(platform_sk),
+    geography_sk        BIGINT REFERENCES dim_geografia(geography_sk),
 
     -- Degenerate Dimensions
-    sale_id             INTEGER NOT NULL,
-    sale_item_id        INTEGER NOT NULL,
-    customer_id         INTEGER,                     -- Cliente (degenerate dimension)
+    sale_id             BIGINT,
+    sale_item_id        BIGINT,
+    customer_id         BIGINT,                      -- Degenerate dimension
 
     -- Misure Additive
     sale_price          DECIMAL(10,2) NOT NULL,
-    unit_cost           DECIMAL(10,2) NOT NULL,
-    gross_profit        DECIMAL(10,2) NOT NULL,     -- sale_price - unit_cost
-    fees                DECIMAL(10,2) NOT NULL,     -- Commissioni allocate
-    packaging_cost      DECIMAL(10,2) NOT NULL,     -- Costo packaging allocato
-    shipping_cost       DECIMAL(10,2) NOT NULL,     -- Costo spedizione allocato
-    net_profit          DECIMAL(10,2) NOT NULL,     -- Profitto finale
-    quantity            INTEGER NOT NULL DEFAULT 1,  -- Sempre 1 (granularità item)
+    unit_cost           DECIMAL(12,2),
+    gross_profit        DECIMAL(13,2),               -- sale_price - unit_cost
+    fees                DOUBLE,                      -- Commissioni allocate per item
+    packaging_cost      DOUBLE,                      -- Costo packaging allocato per item
+    sponsorship_cost    DOUBLE,                      -- Costo sponsorizzazione allocato per item
+    shipping_cost       DOUBLE,                      -- Costo spedizione allocato per item
+    net_profit          DOUBLE,                      -- Profitto netto finale
+    quantity            INTEGER,                     -- Sempre 1 (granularità item)
 
     -- Misure Semi-Additive
-    days_in_inventory   INTEGER,                     -- Giorni giacenza magazzino
+    days_in_inventory   BIGINT,                      -- Giorni giacenza magazzino
 
     -- Audit
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    -- Foreign Key Constraints
-    CONSTRAINT fk_fs_date FOREIGN KEY (date_sk)
-        REFERENCES main_dwh.dim_tempo(date_sk),
-    CONSTRAINT fk_fs_product FOREIGN KEY (product_sk)
-        REFERENCES main_dwh.dim_prodotto(product_sk),
-    CONSTRAINT fk_fs_platform FOREIGN KEY (platform_sk)
-        REFERENCES main_dwh.dim_piattaforma(platform_sk),
-    CONSTRAINT fk_fs_geography FOREIGN KEY (geography_sk)
-        REFERENCES main_dwh.dim_geografia(geography_sk)
+    updated_at          TIMESTAMP
 );
-
--- Indici per Performance
-CREATE INDEX idx_fs_date ON main_dwh.fact_sales(date_sk);
-CREATE INDEX idx_fs_product ON main_dwh.fact_sales(product_sk);
-CREATE INDEX idx_fs_customer ON main_dwh.fact_sales(customer_id);
-CREATE INDEX idx_fs_platform ON main_dwh.fact_sales(platform_sk);
-CREATE INDEX idx_fs_geography ON main_dwh.fact_sales(geography_sk);
-
--- Indici Composti per Query Comuni
-CREATE INDEX idx_fs_date_product ON main_dwh.fact_sales(date_sk, product_sk);
-CREATE INDEX idx_fs_date_platform ON main_dwh.fact_sales(date_sk, platform_sk);
-CREATE INDEX idx_fs_platform_product ON main_dwh.fact_sales(platform_sk, product_sk);
 ```
 
 **Cardinalità stimata**: ~100.000 righe/anno
@@ -392,10 +329,11 @@ CREATE INDEX idx_fs_platform_product ON main_dwh.fact_sales(platform_sk, product
 -- Allocazione costi proporzionale al numero di item nella vendita
 fees_allocati = sale.fees / COUNT(items_in_sale)
 packaging_allocato = sale.packaging_cost / COUNT(items_in_sale)
+sponsorship_allocato = sale.sponsorship_cost / COUNT(items_in_sale)
 shipping_allocato = shipping.price / COUNT(items_in_sale)
 
 -- Profitto netto
-net_profit = sale_price - unit_cost - fees - packaging_cost - shipping_cost
+net_profit = sale_price - unit_cost - fees - packaging_cost - sponsorship_cost - shipping_cost
 
 -- Giorni giacenza
 days_in_inventory = DATEDIFF('day', purchase_date, sale_date)
@@ -408,63 +346,41 @@ days_in_inventory = DATEDIFF('day', purchase_date, sale_date)
 ```sql
 CREATE TABLE main_dwh.fact_purchases (
     -- Surrogate Key
-    purchase_line_sk    BIGSERIAL PRIMARY KEY,
+    purchase_line_sk    BIGINT PRIMARY KEY,
 
     -- Foreign Keys to Dimensions (Role-Playing Time Dimension)
-    purchase_date_sk    INTEGER NOT NULL,
-    arrival_date_sk     INTEGER,                     -- Nullable (può non essere arrivato)
-    product_sk          INTEGER NOT NULL,
-    platform_sk         INTEGER NOT NULL,
-    supplier_geo_sk     INTEGER,                     -- Geografia fornitore
+    purchase_date_sk    INTEGER NOT NULL REFERENCES dim_tempo(date_sk),
+    arrival_date_sk     INTEGER REFERENCES dim_tempo(date_sk),  -- Nullable
+    product_sk          BIGINT NOT NULL REFERENCES dim_prodotto(product_sk),
+    platform_sk         BIGINT NOT NULL REFERENCES dim_piattaforma(platform_sk),
 
     -- Degenerate Dimensions
-    purchase_id         INTEGER NOT NULL,
-    item_id             INTEGER NOT NULL,
-    order_number        VARCHAR(100) NOT NULL,
+    purchase_id         BIGINT,
+    item_id             BIGINT,
+    order_number        VARCHAR,
 
     -- Misure Additive
     unit_price          DECIMAL(10,2) NOT NULL,
-    quantity            INTEGER NOT NULL DEFAULT 1,
+    quantity            INTEGER,                     -- Sempre 1
 
     -- Misure Semi-Additive
-    days_to_arrival     INTEGER,                     -- Giorni dalla data acquisto
-    arrival_delay       INTEGER,                     -- Ritardo vs atteso
+    days_to_arrival     BIGINT,                      -- Giorni da ordine a consegna
+    arrival_delay       BIGINT,                      -- Ritardo (negativo = anticipo)
 
     -- Attributi Snapshot
-    purchase_status     VARCHAR(20) NOT NULL,        -- INCOMING, ARRIVED, CANCELED
-    item_status         VARCHAR(20) NOT NULL,        -- INCOMING, IN_STOCK, SOLD, REFUNDED
+    purchase_status     VARCHAR,                     -- INCOMING, AVAILABLE, CANCELED
+    item_status         VARCHAR,                     -- INCOMING, AVAILABLE, SOLD
 
     -- Audit
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    -- Foreign Key Constraints
-    CONSTRAINT fk_fp_purchase_date FOREIGN KEY (purchase_date_sk)
-        REFERENCES main_dwh.dim_tempo(date_sk),
-    CONSTRAINT fk_fp_arrival_date FOREIGN KEY (arrival_date_sk)
-        REFERENCES main_dwh.dim_tempo(date_sk),
-    CONSTRAINT fk_fp_product FOREIGN KEY (product_sk)
-        REFERENCES main_dwh.dim_prodotto(product_sk),
-    CONSTRAINT fk_fp_platform FOREIGN KEY (platform_sk)
-        REFERENCES main_dwh.dim_piattaforma(platform_sk),
-    CONSTRAINT fk_fp_geography FOREIGN KEY (supplier_geo_sk)
-        REFERENCES main_dwh.dim_geografia(geography_sk)
+    updated_at          TIMESTAMP
 );
-
--- Indici
-CREATE INDEX idx_fp_purchase_date ON main_dwh.fact_purchases(purchase_date_sk);
-CREATE INDEX idx_fp_arrival_date ON main_dwh.fact_purchases(arrival_date_sk);
-CREATE INDEX idx_fp_product ON main_dwh.fact_purchases(product_sk);
-CREATE INDEX idx_fp_platform ON main_dwh.fact_purchases(platform_sk);
-CREATE INDEX idx_fp_status ON main_dwh.fact_purchases(item_status);
-
--- Indici Composti
-CREATE INDEX idx_fp_date_product ON main_dwh.fact_purchases(purchase_date_sk, product_sk);
-CREATE INDEX idx_fp_date_platform ON main_dwh.fact_purchases(purchase_date_sk, platform_sk);
 ```
 
 **Cardinalità stimata**: ~80.000 righe/anno
 
 **Granularità**: 1 riga = 1 item acquistato
+
+> **Nota:** La DIM_GEOGRAFIA non è referenziata in FACT_PURCHASES perché le sorgenti dati (Vinted, acquisti manuali) non forniscono il paese del fornitore.
 
 **Role-Playing Dimension (DIM_TEMPO)**:
 - `purchase_date_sk` → Data acquisto
@@ -694,7 +610,7 @@ JOIN acquisti a ON v.product_id = a.product_id;
 |-----------|-------------|
 | **Star Schema** | Performance query, semplicità per business user |
 | **Denormalizzazione** | Categorie piccole (~10), non giustifica snowflake |
-| **SCD Type 2** | Tracciare evoluzione prezzi e segmenti cliente |
+| **SCD Type 2** | Predisposto su dim_prodotto per tracciare variazioni prezzi CEX (struttura presente, attivazione via dbt snapshots in produzione) |
 | **Role-Playing Dimension** | Riutilizzo dim_tempo per purchase/arrival date |
 | **Degenerate Dimensions** | sale_id, order_number non meritano tabelle separate |
 | **Misure Pre-Calcolate** | net_profit, gross_profit per evitare calcoli runtime |

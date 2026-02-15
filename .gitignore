@@ -1,2 +1,4 @@
 scripts/vinted-export-scripts/node_modules
-scripts/vinted-export-scripts/node_modules
+
+# CSV intermedi Vinted (generati dagli script di export, il formato sorgente è JSON)
+sources/vinted/*.csv

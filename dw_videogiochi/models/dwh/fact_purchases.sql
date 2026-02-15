@@ -18,7 +18,6 @@ with purchase_items_enriched as (
         p.platform_id,
         p.expected_arrival,
         p.actual_arrival,
-        p.source_geo_id,
         pi.updated_at
     from {{ ref('purchase_item') }} pi
     join {{ ref('purchase') }} p on pi.purchase_id = p.purchase_id
@@ -40,7 +39,7 @@ facts as (
         end as arrival_date_sk,
         dp.product_sk,
         dpl.platform_sk,
-        coalesce(dg.geography_sk, -1) as supplier_geo_sk,
+
 
         -- Degenerate dimensions
         pi.purchase_id,
@@ -74,7 +73,6 @@ facts as (
     from purchase_items_enriched pi
     left join {{ ref('dim_prodotto') }} dp on pi.product_id = dp.product_id and dp.is_current = true
     left join {{ ref('dim_piattaforma') }} dpl on pi.platform_id = dpl.platform_id
-    left join {{ ref('dim_geografia') }} dg on pi.source_geo_id = dg.geo_id
 )
 
 select
@@ -83,7 +81,6 @@ select
     arrival_date_sk,
     product_sk,
     platform_sk,
-    supplier_geo_sk,
     purchase_id,
     item_id,
     order_number,

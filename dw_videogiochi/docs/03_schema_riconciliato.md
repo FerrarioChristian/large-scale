@@ -92,10 +92,6 @@
                           │FK category_id├───┐
                           │   name      │   │
                           │   cex_box_id│   │
-                          │-- SCD Type 2 --│
-                          │ effective_dt│   │
-                          │ expiration_dt│  │
-                          │ is_current  │   │
                           └─────────────┘   │
                                             │
                           ┌─────────────┐   │
@@ -105,15 +101,15 @@
                           │   name      │
                           └─────────────┘
 
-       ┌─────────────┐           ┌─────────────┐
-       │  SHIPPING   │           │  GEOGRAPHY  │
-       ├─────────────┤           ├─────────────┤
-       │PK shipping_id│          │PK geo_id    │
-       │FK sale_id   │          │country_code │
-       │FK dest_geo_id├─────────►│country_name │
-       │   tracking  │           │   city      │
-       │   carrier   │           │   zone      │
-       │   price     │           └─────────────┘
+       ┌─────────────┐           ┌──────────────┐
+       │  SHIPPING   │           │  GEOGRAPHY   │
+       ├─────────────┤           ├──────────────┤
+       │PK shipping_id│          │PK country_code│
+       │FK sale_id   │           │country_name  │
+       │FK dest_cc   ├──────────►│   city       │
+       │   tracking  │           │   zone       │
+       │   carrier   │           └──────────────┘
+       │   price     │
        └─────────────┘
 
        ┌─────────────┐
@@ -126,6 +122,8 @@
        │   date      │
        └─────────────┘
 ```
+
+> **Nota:** Lo SCD Type 2 (Slowly Changing Dimension) è implementato solo nel layer DWH (`dim_prodotto`), non nell'ODS.
 
 ---
 
@@ -141,20 +139,20 @@ CREATE TABLE ods.platform (
     platform_id     INTEGER PRIMARY KEY,
     name            VARCHAR(50) NOT NULL UNIQUE,
     type            VARCHAR(20) NOT NULL,  -- MARKETPLACE, DIRECT, STORE
-    commission_rate DECIMAL(5,4),
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
 **Dati Esempio:**
 ```
-platform_id | name       | type        | commission_rate
-------------|------------|-------------|----------------
-1           | Vinted     | MARKETPLACE | 0.0500
-2           | eBay       | MARKETPLACE | 0.1300
-3           | Shopify    | STORE       | 0.0290
-4           | Subito     | DIRECT      | NULL
-5           | Wallapop   | MARKETPLACE | NULL
+platform_id | name             | type
+------------|------------------|------------
+1           | Vinted           | MARKETPLACE
+2           | CEX              | MARKETPLACE
+3           | Ebay             | MARKETPLACE
+4           | Diretto          | DIRECT
+5           | Weloco           | MARKETPLACE
+6           | Le Magliettine   | STORE
 ```
 
 **Fonte:** PostgreSQL operativo (`Platform` table)
@@ -222,37 +220,39 @@ product_id | name                  | category_id | cex_box_id
 
 ### 3.4.4 CUSTOMER
 
-**Scopo:** Anagrafica clienti
+**Scopo:** Anagrafica clienti (acquirenti)
 
 **Schema:**
 ```sql
 CREATE TABLE ods.customer (
-    customer_id     INTEGER PRIMARY KEY,
+    customer_id     BIGINT PRIMARY KEY,
     username        VARCHAR(100) NOT NULL,
     email           VARCHAR(255),
     phone           VARCHAR(50),
-    source_platform VARCHAR(50),  -- Prima piattaforma vista
-    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(username, source_platform)
+    source_platform VARCHAR(50),  -- Piattaforma di provenienza
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
 **Dati Esempio:**
 ```
-customer_id | username      | email                | source_platform
-------------|---------------|----------------------|----------------
-922         | prisoner60l   | NULL                 | Vinted
-921         | jessicageorgel| NULL                 | Vinted
-150         | mario.rossi   | mario@email.com      | eBay
+customer_id  | username          | email           | source_platform
+-------------|-------------------|-----------------|----------------
+117880304    | prisoner60l       | NULL            | Vinted
+62474385     | jessicageorgel    | NULL            | Vinted
+31           | ca_431172         | ca@email.com    | eBay
 ```
 
 **Fonte:**
-- PostgreSQL operativo (`Customer` table)
-- CSV Vinted (customer_username estratto da transazioni)
+- Estratto direttamente dalle transazioni di vendita (stessa logica dell'applicativo gestionale)
+- `stg_vinted_sales` → `buyer.id` e `buyer.login`
+- `stg_ebay_sales` → `customer_id`, `customer_username`, `customer_email`
 
 **Note:**
-- Username può duplicarsi tra piattaforme diverse
-- Email/phone potrebbero essere NULL (privacy)
+- Il `customer_id` corrisponde al buyer ID della piattaforma
+- Per Vinted: sono BIGINT (es. 117880304)
+- Per eBay: sono INTEGER dal database PostgreSQL
+- Email/phone sono disponibili solo per clienti eBay
 
 ---
 
@@ -263,35 +263,40 @@ customer_id | username      | email                | source_platform
 **Schema:**
 ```sql
 CREATE TABLE ods.geography (
-    geo_id          INTEGER PRIMARY KEY,
-    country_code    CHAR(2) NOT NULL,
+    country_code    VARCHAR PRIMARY KEY,  -- ISO 2-letter (es. IT, FR, DE)
     country_name    VARCHAR(100) NOT NULL,
     city            VARCHAR(100),
     postal_code     VARCHAR(20),
     shipping_zone   VARCHAR(20) NOT NULL,  -- NAZIONALE, EU, EXTRA_EU
-    UNIQUE(country_code, city, postal_code)
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
 **Dati Esempio:**
 ```
-geo_id | country_code | country_name | city   | shipping_zone
--------|--------------|--------------|--------|---------------
-1      | IT           | Italia       | NULL   | NAZIONALE
-2      | FR           | Francia      | NULL   | EU
-3      | DE           | Germania     | NULL   | EU
-4      | US           | Stati Uniti  | NULL   | EXTRA_EU
+country_code | country_name | city   | shipping_zone
+-------------|--------------|--------|---------------
+IT           | Italia       | NULL   | NAZIONALE
+FR           | Francia      | NULL   | EU
+DE           | Germania     | NULL   | EU
+US           | Stati Uniti  | NULL   | EXTRA_EU
 ```
 
 **Fonte:**
-- Estratto da `shipping.destination` delle transazioni
-- Arricchito con seed `country_codes.csv`
+- Codici paese da `stg_vinted_sales.shipping_country_code` (già ISO)
+- Nomi completi da `stg_ebay_shipping.destination` (risolti in codici ISO via seed)
+- Arricchito con seed `country_codes.csv` (country_name, shipping_zone)
+
+**Risoluzione nomi → codici:**
+- Vinted fornisce direttamente codici ISO (IT, FR, DE...)
+- eBay fornisce nomi in italiano ("Italia", "Francia", "Germania"...)
+- Il match avviene case-insensitive su `country_code` o `country_name` del seed
 
 **Logica shipping_zone:**
 ```
 NAZIONALE: IT
 EU: FR, DE, ES, NL, BE, AT, PT, PL, IE, LU, GR, ...
-EXTRA_EU: US, GB, CH, ...
+EXTRA_EU: US, GB, CH, IL, AR, ...
 ```
 
 ---
@@ -305,34 +310,34 @@ EXTRA_EU: US, GB, CH, ...
 **Schema:**
 ```sql
 CREATE TABLE ods.purchase (
-    purchase_id     INTEGER PRIMARY KEY,
+    purchase_id     BIGINT PRIMARY KEY,
     platform_id     INTEGER NOT NULL REFERENCES ods.platform(platform_id),
-    order_number    VARCHAR(100) NOT NULL,
+    order_number    VARCHAR(100),
     purchase_date   TIMESTAMP NOT NULL,
     total_amount    DECIMAL(10,2) NOT NULL,
     status          VARCHAR(20) NOT NULL,  -- INCOMING, ARRIVED, CANCELED
     tracking_code   VARCHAR(100),
     expected_arrival DATE,
     actual_arrival  DATE,
-    source_geo_id   INTEGER REFERENCES ods.geography(geo_id),
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(platform_id, order_number)
+    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
 **Dati Esempio:**
 ```
-purchase_id | platform_id | order_number   | purchase_date | total_amount | status
-------------|-------------|----------------|---------------|--------------|----------
-1601        | 1           | 17220241143    | 2025-12-26    | 25.99        | INCOMING
-1599        | 1           | 17219654311    | 2025-12-26    | 10.20        | INCOMING
-450         | 2           | EB-2025-11-001 | 2025-11-10    | 100.00       | ARRIVED
+purchase_id   | platform_id | order_number   | purchase_date | total_amount | status
+--------------|-------------|----------------|---------------|--------------|----------
+17220241143   | 1           | 17220241143    | 2025-12-26    | 25.99        | INCOMING
+17219654311   | 1           | 17219654311    | 2025-12-26    | 10.20        | INCOMING
+450           | 4           | MAN-2025-001   | 2025-11-10    | 100.00       | ARRIVED
 ```
 
 **Fonte:** UNION di:
 - `stg_vinted_purchases`
-- `stg_ebay_purchases`
 - `stg_manual_purchases`
+
+> ⚠️ **Nota:** Non esiste `stg_ebay_purchases` — eBay è utilizzato solo per le vendite.
 
 ---
 
@@ -343,8 +348,8 @@ purchase_id | platform_id | order_number   | purchase_date | total_amount | stat
 **Schema:**
 ```sql
 CREATE TABLE ods.purchase_item (
-    item_id         INTEGER PRIMARY KEY,  -- ID item fisico in magazzino
-    purchase_id     INTEGER NOT NULL REFERENCES ods.purchase(purchase_id),
+    item_id         BIGINT PRIMARY KEY,   -- ID item fisico in magazzino
+    purchase_id     BIGINT NOT NULL REFERENCES ods.purchase(purchase_id),
     product_id      INTEGER NOT NULL REFERENCES ods.product(product_id),
     unit_price      DECIMAL(10,2) NOT NULL,
     status          VARCHAR(20) NOT NULL DEFAULT 'INCOMING',  -- INCOMING, IN_STOCK, SOLD
@@ -355,20 +360,23 @@ CREATE TABLE ods.purchase_item (
 
 **Dati Esempio:**
 ```
-item_id | purchase_id | product_id | unit_price | status
---------|-------------|------------|------------|----------
-2254    | 1601        | 178        | 25.99      | INCOMING
-2255    | 1599        | 174        | 10.20      | INCOMING
-1909    | 1500        | 757        | 0.00       | SOLD
-1265    | 1450        | 636        | 11.00      | SOLD
+item_id | purchase_id   | product_id | unit_price | status
+--------|---------------|------------|------------|----------
+2254    | 17220241143   | 178        | 25.99      | INCOMING
+2255    | 17219654311   | 174        | 10.20      | INCOMING
+1909    | 17039293579   | 757        | 0.00       | SOLD
+1265    | 1450          | 636        | 11.00      | SOLD
 ```
 
 **Chiave di tracciabilità:** `item_id` collega purchase → sale
 
 **Fonte:** UNION di:
 - `stg_vinted_purchase_items`
-- `stg_ebay_purchase_items`
 - `stg_manual_purchase_items`
+
+> ⚠️ **Nota:** Non esiste `stg_ebay_purchase_items` — eBay è utilizzato solo per le vendite.
+
+Include un record sentinella `item_id = -1` per gestire sale_items senza corrispondenza.
 
 ---
 
@@ -379,31 +387,33 @@ item_id | purchase_id | product_id | unit_price | status
 **Schema:**
 ```sql
 CREATE TABLE ods.sale (
-    sale_id         INTEGER PRIMARY KEY,
+    sale_id         BIGINT PRIMARY KEY,
     platform_id     INTEGER NOT NULL REFERENCES ods.platform(platform_id),
-    customer_id     INTEGER REFERENCES ods.customer(customer_id),
+    customer_id     BIGINT REFERENCES ods.customer(customer_id),
     sale_date       TIMESTAMP NOT NULL,
     total_amount    DECIMAL(10,2) NOT NULL,
     fees            DECIMAL(10,2) DEFAULT 0,
     packaging_cost  DECIMAL(10,2) DEFAULT 0,
     sponsorship_cost DECIMAL(10,2) DEFAULT 0,
-    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
 **Dati Esempio:**
 ```
-sale_id | platform_id | customer_id | sale_date  | total_amount | fees
---------|-------------|-------------|------------|--------------|------
-997     | 1           | 922         | 2025-12-12 | 2.50         | 0.00
-996     | 1           | 921         | 2025-12-12 | 19.50        | 0.00
-450     | 2           | 150         | 2025-11-10 | 45.00        | 5.85
+sale_id       | platform_id | customer_id | sale_date  | total_amount | fees
+--------------|-------------|-------------|------------|--------------|------
+17039293579   | 1           | 117880304   | 2025-12-12 | 2.50         | 0.25
+17038827651   | 1           | 62474385    | 2025-12-12 | 19.50        | 1.95
+450           | 2           | 150         | 2025-11-10 | 45.00        | 5.85
 ```
 
 **Fonte:** UNION di:
 - `stg_vinted_sales`
 - `stg_ebay_sales`
-- `stg_manual_sales`
+
+> ⚠️ **Nota:** Non esiste `stg_manual_sales` — il canale Manual/Direct è utilizzato solo per gli acquisti.
 
 ---
 
@@ -414,13 +424,12 @@ sale_id | platform_id | customer_id | sale_date  | total_amount | fees
 **Schema:**
 ```sql
 CREATE TABLE ods.sale_item (
-    sale_item_id    INTEGER PRIMARY KEY,
-    sale_id         INTEGER NOT NULL REFERENCES ods.sale(sale_id),
-    item_id         INTEGER NOT NULL REFERENCES ods.purchase_item(item_id),
+    sale_item_id    INTEGER PRIMARY KEY,   -- Surrogate (row_number)
+    sale_id         BIGINT NOT NULL REFERENCES ods.sale(sale_id),
+    item_id         BIGINT NOT NULL REFERENCES ods.purchase_item(item_id),
     sale_price      DECIMAL(10,2) NOT NULL,
     sold_at         TIMESTAMP,
-    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(sale_id, item_id)
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
@@ -448,7 +457,8 @@ JOIN ods.sale_item si ON pi.item_id = si.item_id
 **Fonte:** UNION di:
 - `stg_vinted_sale_items`
 - `stg_ebay_sale_items`
-- `stg_manual_sale_items`
+
+> ⚠️ **Nota:** Non esiste `stg_manual_sale_items` — il canale Manual/Direct è utilizzato solo per gli acquisti.
 
 ---
 
@@ -459,14 +469,15 @@ JOIN ods.sale_item si ON pi.item_id = si.item_id
 **Schema:**
 ```sql
 CREATE TABLE ods.shipping (
-    shipping_id     INTEGER PRIMARY KEY,
-    sale_id         INTEGER NOT NULL UNIQUE REFERENCES ods.sale(sale_id),
-    tracking_code   VARCHAR(100),
-    carrier         VARCHAR(50),
-    dest_geo_id     INTEGER REFERENCES ods.geography(geo_id),
-    price           DECIMAL(10,2) DEFAULT 0,
-    shipped_at      TIMESTAMP,
-    delivered_at    TIMESTAMP
+    shipping_id       BIGINT PRIMARY KEY,
+    sale_id           BIGINT NOT NULL REFERENCES ods.sale(sale_id),
+    tracking_code     VARCHAR(100),
+    carrier           VARCHAR(50),
+    dest_country_code VARCHAR REFERENCES ods.geography(country_code),
+    price             DECIMAL(10,2) DEFAULT 0,
+    shipped_at        TIMESTAMP,
+    delivered_at      TIMESTAMP,
+    created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
@@ -474,16 +485,17 @@ CREATE TABLE ods.shipping (
 
 **Dati Esempio:**
 ```
-shipping_id | sale_id | tracking_code      | dest_geo_id | price | delivered_at
-------------|---------|--------------------| ------------|-------|-------------------
-996         | 997     | SHIPPED_1765534477 | 1           | 0.00  | NULL
-995         | 996     | SHIPPED_1765534395 | 2           | 0.00  | NULL
+shipping_id   | sale_id       | tracking_code | dest_country_code | price | delivered_at
+--------------|---------------|---------------|-------------------|-------|-------------------
+23301575323   | 17039293579   | NULL          | IT                | 0.00  | NULL
+23301082615   | 17038827651   | NULL          | FR                | 0.00  | 2025-12-12
 ```
 
 **Fonte:** UNION di:
-- `stg_vinted_sales` (shipping info embedded)
+- `stg_vinted_sales` (shipping info embedded nella transazione)
 - `stg_ebay_shipping`
-- `stg_manual_shipping`
+
+> ⚠️ **Nota:** Non esiste `stg_manual_shipping` — il canale Manual/Direct è utilizzato solo per gli acquisti.
 
 ---
 
@@ -500,7 +512,9 @@ CREATE TABLE ods.cex_price (
     exchange_price  DECIMAL(10,2) NOT NULL,
     sell_price      DECIMAL(10,2) NOT NULL,
     recorded_at     DATE NOT NULL,
-    UNIQUE(product_id, recorded_at)
+    price_last_changed TIMESTAMP,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
@@ -532,37 +546,37 @@ WHERE cp.recorded_at = (
 
 ### 3.6.1 Chiavi Primarie
 
-| Tabella | PK | Tipo | Generazione |
-|---------|---|------|-------------|
-| platform | platform_id | Natural | Da PostgreSQL |
-| category | category_id | Natural | Da PostgreSQL |
-| product | product_id | Natural | Da PostgreSQL |
-| customer | customer_id | Natural | Da PostgreSQL |
-| geography | geo_id | Surrogate | `row_number()` |
-| purchase | purchase_id | Natural | Da sorgenti |
-| purchase_item | item_id | Natural | Da PostgreSQL |
-| sale | sale_id | Natural | Da sorgenti |
-| sale_item | sale_item_id | Surrogate | `row_number()` |
-| shipping | shipping_id | Natural | Da sorgenti |
-| cex_price | price_id | Natural | Da CEX |
+| Tabella | PK | Tipo | Tipo Dato | Generazione |
+|---------|---|------|-----------|-------------|
+| platform | platform_id | Natural | INTEGER | Da PostgreSQL |
+| category | category_id | Natural | INTEGER | Da PostgreSQL |
+| product | product_id | Natural | INTEGER | Da PostgreSQL |
+| customer | customer_id | Natural | BIGINT | Da transazioni (buyer ID piattaforma) |
+| geography | country_code | Natural | VARCHAR | Da sorgenti (codice ISO 2-letter) |
+| purchase | purchase_id | Natural | BIGINT | Da sorgenti (transaction ID Vinted / PK PostgreSQL) |
+| purchase_item | item_id | Natural | BIGINT | Da sorgenti (product_item_id) |
+| sale | sale_id | Natural | BIGINT | Da sorgenti (transaction ID Vinted / PK PostgreSQL) |
+| sale_item | sale_item_id | Surrogate | INTEGER | `row_number()` |
+| shipping | shipping_id | Natural | BIGINT | Da sorgenti (shipment ID Vinted / PK PostgreSQL) |
+| cex_price | price_id | Natural | INTEGER | Da CEX |
 
 ### 3.6.2 Chiavi Esterne
 
 ```
-purchase.platform_id      → platform.platform_id
-purchase_item.purchase_id → purchase.purchase_id
-purchase_item.product_id  → product.product_id
+purchase.platform_id          → platform.platform_id
+purchase_item.purchase_id     → purchase.purchase_id
+purchase_item.product_id      → product.product_id
 
-sale.platform_id          → platform.platform_id
-sale.customer_id          → customer.customer_id (NULLABLE)
-sale_item.sale_id         → sale.sale_id
-sale_item.item_id         → purchase_item.item_id
+sale.platform_id              → platform.platform_id
+sale.customer_id              → customer.customer_id (NULLABLE)
+sale_item.sale_id             → sale.sale_id
+sale_item.item_id             → purchase_item.item_id
 
-shipping.sale_id          → sale.sale_id
-shipping.dest_geo_id      → geography.geo_id
+shipping.sale_id              → sale.sale_id
+shipping.dest_country_code    → geography.country_code
 
-product.category_id       → category.category_id
-cex_price.product_id      → product.product_id
+product.category_id           → category.category_id
+cex_price.product_id          → product.product_id
 ```
 
 ---

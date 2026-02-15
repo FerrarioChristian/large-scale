@@ -9,7 +9,7 @@ with vinted_shipping as (
         sale_id,
         tracking_code,
         null::varchar as carrier,
-        shipping_country_code as destination,
+        shipping_country_code as country_code,
         shipping_price as price,
         null::timestamp as shipped_at,
         delivered_at
@@ -23,11 +23,16 @@ ebay_shipping as (
         sale_id,
         tracking_code,
         null::varchar as carrier,
-        destination,
+        -- Risolve nomi completi (es. "Italia") in codici ISO (es. "IT")
+        coalesce(cc_code.country_code, cc_name.country_code, es.destination) as country_code,
         shipping_price as price,
         null::timestamp as shipped_at,
         delivered_at
-    from {{ ref('stg_ebay_shipping') }}
+    from {{ ref('stg_ebay_shipping') }} es
+    left join {{ ref('country_codes') }} cc_code
+        on upper(es.destination) = upper(cc_code.country_code)
+    left join {{ ref('country_codes') }} cc_name
+        on upper(es.destination) = upper(cc_name.country_name)
     where shipping_id is not null
 ),
 
@@ -35,12 +40,6 @@ all_shipping as (
     select * from vinted_shipping
     union all
     select * from ebay_shipping
-),
-
-unique_geography as (
-    select geo_id, country_code
-    from {{ ref('geography') }}
-    qualify row_number() over (partition by country_code order by created_at desc) = 1
 )
 
 select
@@ -48,13 +47,12 @@ select
     s.sale_id,
     s.tracking_code,
     s.carrier,
-    g.geo_id as dest_geo_id,
+    s.country_code as dest_country_code,
     s.price,
     s.shipped_at::timestamp as shipped_at,
     s.delivered_at::timestamp as delivered_at,
     current_timestamp::timestamp as created_at
 from all_shipping s
-left join unique_geography g on s.destination = g.country_code
 {% if is_incremental() %}
     where shipping_id not in (select shipping_id from {{ this }})
 {% endif %}

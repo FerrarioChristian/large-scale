@@ -142,9 +142,6 @@ models:
       - name: platform_type
         data_type: varchar
         description: "MARKETPLACE or STORE"
-      - name: commission_rate
-        data_type: decimal(5,4)
-        description: "Platform commission percentage"
 
   - name: dim_geografia
     description: "Geography dimension - shipping destinations"
@@ -160,9 +157,6 @@ models:
         tests:
           - unique
           - not_null
-      - name: geo_id
-        data_type: bigint
-        description: "Source ID"
       - name: country_code
         data_type: varchar
         description: "ISO 2-letter country code"
@@ -231,13 +225,13 @@ models:
             to: ref('dim_geografia')
             to_columns: [geography_sk]
       - name: sale_id
-        data_type: integer
+        data_type: bigint
         description: "Degenerate dimension - sale transaction ID"
       - name: sale_item_id
         data_type: bigint
         description: "Source Line ID"
       - name: customer_id
-        data_type: integer
+        data_type: bigint
         description: "Degenerate dimension - customer ID"
       - name: sale_price
         data_type: decimal(10,2)
@@ -324,18 +318,11 @@ models:
             to_columns: [platform_sk]
         tests:
           - not_null
-      - name: supplier_geo_sk
-        data_type: bigint
-        description: "FK to dim_geografia (supplier location)"
-        constraints:
-          - type: foreign_key
-            to: ref('dim_geografia')
-            to_columns: [geography_sk]
       - name: purchase_id
-        data_type: integer
+        data_type: bigint
         description: "Degenerate dimension - purchase order ID"
       - name: item_id
-        data_type: integer
+        data_type: bigint
         description: "Degenerate dimension - inventory item ID"
       - name: order_number
         data_type: varchar

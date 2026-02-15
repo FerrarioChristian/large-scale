@@ -59,18 +59,13 @@ models:
       contract:
         enforced: true
     columns:
-      - name: geo_id
-        data_type: integer
-        description: "Primary key"
+      - name: country_code
+        data_type: varchar
+        description: "ISO 2-letter country code (PK)"
         constraints:
           - type: primary_key
         tests:
           - unique
-          - not_null
-      - name: country_code
-        data_type: varchar
-        description: "ISO 2-letter country code"
-        tests:
           - not_null
       - name: country_name
         data_type: varchar
@@ -95,7 +90,7 @@ models:
         enforced: true
     columns:
       - name: customer_id
-        data_type: integer
+        data_type: bigint
         description: "Primary key"
         constraints:
           - type: primary_key
@@ -166,7 +161,7 @@ models:
       on_schema_change: append_new_columns
     columns:
       - name: purchase_id
-        data_type: integer
+        data_type: bigint
         description: "Primary key"
         constraints:
           - type: primary_key
@@ -203,13 +198,6 @@ models:
       - name: actual_arrival
         data_type: date
         description: "Actual arrival date"
-      - name: source_geo_id
-        data_type: integer
-        description: "Supplier location ID"
-        constraints:
-          - type: foreign_key
-            to: ref('geography')
-            to_columns: [geo_id]
       - name: created_at
         data_type: timestamp
         description: "Record creation timestamp"
@@ -224,7 +212,7 @@ models:
         enforced: true
     columns:
       - name: item_id
-        data_type: integer
+        data_type: bigint
         description: "Primary key - inventory item ID"
         constraints:
           - type: primary_key
@@ -232,7 +220,7 @@ models:
           - unique
           - not_null
       - name: purchase_id
-        data_type: integer
+        data_type: bigint
         description: "FK to purchase"
         constraints:
           - type: foreign_key
@@ -266,7 +254,7 @@ models:
       on_schema_change: append_new_columns
     columns:
       - name: sale_id
-        data_type: integer
+        data_type: bigint
         description: "Primary key"
         constraints:
           - type: primary_key
@@ -281,7 +269,7 @@ models:
             to: ref('platform')
             to_columns: [platform_id]
       - name: customer_id
-        data_type: integer
+        data_type: bigint
         description: "FK to customer"
         constraints:
           - type: foreign_key
@@ -326,14 +314,14 @@ models:
           - unique
           - not_null
       - name: sale_id
-        data_type: integer
+        data_type: bigint
         description: "FK to sale"
         constraints:
           - type: foreign_key
             to: ref('sale')
             to_columns: [sale_id]
       - name: item_id
-        data_type: integer
+        data_type: bigint
         description: "FK to purchase_item (inventory)"
         constraints:
           - type: foreign_key
@@ -356,7 +344,7 @@ models:
         enforced: true
     columns:
       - name: shipping_id
-        data_type: integer
+        data_type: bigint
         description: "Primary key"
         constraints:
           - type: primary_key
@@ -364,7 +352,7 @@ models:
           - unique
           - not_null
       - name: sale_id
-        data_type: integer
+        data_type: bigint
         description: "FK to sale"
         constraints:
           - type: foreign_key
@@ -376,13 +364,13 @@ models:
       - name: carrier
         data_type: varchar
         description: "Carrier name"
-      - name: dest_geo_id
-        data_type: integer
-        description: "FK to geography"
+      - name: dest_country_code
+        data_type: varchar
+        description: "FK to geography (country code)"
         constraints:
           - type: foreign_key
             to: ref('geography')
-            to_columns: [geo_id]
+            to_columns: [country_code]
       - name: price
         data_type: decimal(10,2)
         description: "Shipping cost"

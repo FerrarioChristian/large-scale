@@ -1,48 +1,62 @@
 {{ config(
     materialized='incremental',
-    unique_key='geo_id'
+    unique_key='country_code'
 ) }}
 
-with geographies_from_vinted as (
+-- Raccoglie tutti i codici/nomi paese dalle sorgenti
+with raw_destinations as (
+    -- Vinted: usa codici ISO (IT, FR, DE...)
     select distinct
-        shipping_country_code as country_code,
-        null::varchar as city,
-        null::varchar as postal_code
+        shipping_country_code as raw_destination
     from {{ ref('stg_vinted_sales') }}
     where shipping_country_code is not null
-),
 
-geographies_from_ebay as (
+    union
+
+    -- eBay: mix di codici ISO e nomi completi (Italia, Francia, IT, IE...)
     select distinct
-        destination as country_code,
-        null::varchar as city,
-        null::varchar as postal_code
+        destination as raw_destination
     from {{ ref('stg_ebay_shipping') }}
     where destination is not null
 ),
 
-all_geographies as (
-    select * from geographies_from_vinted
-    union
-    select * from geographies_from_ebay
-),
-
-final_geo as (
+-- Risolve i nomi completi nei codici ISO usando il seed country_codes
+-- Match per country_code (es. "IT") o per country_name (es. "Italia", case-insensitive)
+resolved as (
     select
-    -- Generate a deterministic ID based on content to support incremental loading
-    (hash(g.country_code || coalesce(g.city, '') || coalesce(g.postal_code, '')) & 2147483647)::integer as geo_id,
-    g.country_code,
-    coalesce(cc.country_name, g.country_code) as country_name,
-    g.city::varchar as city,
-    g.postal_code::varchar as postal_code,
-    coalesce(cc.shipping_zone, 'EXTRA_EU') as shipping_zone,
-    current_timestamp::timestamp as created_at
-    from all_geographies g
-    left join {{ ref('country_codes') }} cc on g.country_code = cc.country_code
-    where g.country_code is not null
+        rd.raw_destination,
+        coalesce(
+            cc_code.country_code,
+            cc_name.country_code
+        ) as country_code,
+        coalesce(
+            cc_code.country_name,
+            cc_name.country_name,
+            rd.raw_destination
+        ) as country_name,
+        coalesce(
+            cc_code.shipping_zone,
+            cc_name.shipping_zone,
+            'EXTRA_EU'
+        ) as shipping_zone
+    from raw_destinations rd
+    -- Match diretto per codice ISO
+    left join {{ ref('country_codes') }} cc_code
+        on upper(rd.raw_destination) = upper(cc_code.country_code)
+    -- Match per nome completo (case insensitive)
+    left join {{ ref('country_codes') }} cc_name
+        on upper(rd.raw_destination) = upper(cc_name.country_name)
 )
 
-select * from final_geo
+select distinct
+    country_code,
+    country_name,
+    null::varchar as city,
+    null::varchar as postal_code,
+    shipping_zone,
+    current_timestamp::timestamp as created_at
+from resolved
+where country_code is not null
 {% if is_incremental() %}
-    where geo_id not in (select geo_id from {{ this }})
+    and country_code not in (select country_code from {{ this }})
 {% endif %}

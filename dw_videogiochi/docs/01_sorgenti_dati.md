@@ -7,8 +7,8 @@ Il Data Warehouse integra dati provenienti da **4 sorgenti principali** e **1 so
 | # | Sorgente | Tipo | Formato | Scopo |
 |---|----------|------|---------|-------|
 | 1 | **Vinted** | Transazionale | JSON | Vendite e acquisti marketplace |
-| 2 | **eBay** | Transazionale | CSV (da PostgreSQL) | Vendite e acquisti marketplace |
-| 3 | **Manual/Direct** | Transazionale | CSV (da PostgreSQL) | Vendite e acquisti diretti |
+| 2 | **eBay** | Transazionale | CSV (da PostgreSQL) | Vendite marketplace |
+| 3 | **Manual/Direct** | Transazionale | CSV (da PostgreSQL) | Acquisti diretti |
 | 4 | **PostgreSQL Operativo** | Master Data | Database (lettura diretta) | Prodotti, Categorie, Clienti, Piattaforme |
 | 5 | **CEX** | Riferimento | CSV | Prezzi di mercato |
 
@@ -118,12 +118,12 @@ Il Data Warehouse integra dati provenienti da **4 sorgenti principali** e **1 so
 
 **Provenienza:** Tabelle PostgreSQL del database operazionale
 
-**File generati:**
-- `sources/ebay/sales.csv`
-- `sources/ebay/sale_items.csv`
-- `sources/ebay/purchases.csv`
-- `sources/ebay/purchase_items.csv`
-- `sources/ebay/shipping.csv`
+**File generati (solo vendite):**
+- `sources/ebay/sales.csv` - Transazioni di vendita
+- `sources/ebay/sale_items.csv` - Dettaglio articoli venduti
+- `sources/ebay/shipping.csv` - Spedizioni
+
+> ⚠️ **Nota:** Per eBay sono presenti solo i dati di vendita. Gli acquisti non transitano per questo canale nel contesto operativo attuale.
 
 **Schema `sales.csv`:**
 ```
@@ -159,6 +159,35 @@ item_status           VARCHAR      # SOLD
 purchase_id           INTEGER      # FK a Purchase (origine item)
 ```
 
+**Schema `shipping.csv`:**
+```
+shipping_id           INTEGER      # PK
+sale_id               INTEGER      # FK a Sale (UNIQUE)
+destination           VARCHAR      # Destinazione (paese o indirizzo)
+shipping_price        DECIMAL      # Costo spedizione
+insurance             DECIMAL      # Assicurazione
+tracking_code         VARCHAR      # Codice tracking
+delivered_at          TIMESTAMP    # Data consegna
+created_at            TIMESTAMP
+```
+
+**Caratteristiche:**
+- ✅ Già normalizzato (1 sale → N items in tabella separata)
+- ✅ Tracciabilità item: product_item_id collega purchase → sale
+- ✅ Shipping separato (1:1 con Sale)
+
+---
+
+### 1.2.3 Manual/Direct (PostgreSQL Export → CSV)
+
+**Provenienza:** Stesse tabelle PostgreSQL, filtrate per `Platform.type = 'DIRECT'`
+
+**File generati (solo acquisti):**
+- `sources/manual/purchases.csv` - Ordini di acquisto
+- `sources/manual/purchase_items.csv` - Dettaglio articoli acquistati
+
+> ⚠️ **Nota:** Per il canale Manual/Direct sono presenti solo i dati di acquisto. Le vendite dirette (es. "In Persona", "Subito", "Wallapop") non sono ancora estratte.
+
 **Schema `purchases.csv`:**
 ```
 purchase_id           INTEGER      # PK
@@ -172,7 +201,7 @@ purchase_status       VARCHAR      # TO_BE_REGISTERED, INCOMING, ARRIVED, CANCEL
 problematic           BOOLEAN      # Flag problemi
 notes                 TEXT
 platform_id           INTEGER      # FK a Platform
-platform_name         VARCHAR      # "eBay"
+platform_name         VARCHAR      # Nome piattaforma ("Subito", "Wallapop", "In Persona", etc.)
 created_at            TIMESTAMP
 updated_at            TIMESTAMP
 ```
@@ -191,43 +220,9 @@ created_at            TIMESTAMP
 updated_at            TIMESTAMP
 ```
 
-**Schema `shipping.csv`:**
-```
-shipping_id           INTEGER      # PK
-sale_id               INTEGER      # FK a Sale (UNIQUE)
-destination           VARCHAR      # Destinazione (paese o indirizzo)
-shipping_price        DECIMAL      # Costo spedizione
-insurance             DECIMAL      # Assicurazione
-tracking_code         VARCHAR      # Codice tracking
-delivered_at          TIMESTAMP    # Data consegna
-created_at            TIMESTAMP
-```
-
 **Caratteristiche:**
-- ✅ Già normalizzato (1 sale → N items in tabella separata)
-- ✅ Tracciabilità item: product_item_id collega purchase → sale
-- ✅ Shipping separato (1:1 con Sale)
-- ✅ Status granulare per item e purchase
-
----
-
-### 1.2.3 Manual/Direct (PostgreSQL Export → CSV)
-
-**Provenienza:** Stesse tabelle PostgreSQL, filtrate per `Platform.type = 'DIRECT'`
-
-**Struttura:** Identica a eBay (stessi file e schema)
-
-**File:**
-- `sources/manual/sales.csv`
-- `sources/manual/sale_items.csv`
-- `sources/manual/purchases.csv`
-- `sources/manual/purchase_items.csv`
-- `sources/manual/shipping.csv`
-
-**Differenze:**
-- Platform.name può essere diverso (es. "Subito", "Wallapop", "In Persona")
-- Customer potrebbe essere NULL (vendite senza registrazione cliente)
-- Shipping.destination potrebbe essere più dettagliato (indirizzo completo)
+- ✅ Platform.name diversificato ("Subito", "Wallapop", "In Persona", etc.)
+- ✅ Stessa struttura degli acquisti eBay per compatibilità ODS
 
 ---
 

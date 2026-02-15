@@ -16,7 +16,7 @@ with sales_with_items as (
         pi.product_id,
         s.customer_id,
         s.platform_id,
-        sh.dest_geo_id,
+        sh.dest_country_code,
         s.fees,
         s.packaging_cost,
         s.sponsorship_cost,
@@ -81,7 +81,7 @@ facts as (
     from sales_with_items s
     left join {{ ref('dim_prodotto') }} dp on s.product_id = dp.product_id and dp.is_current = true
     left join {{ ref('dim_piattaforma') }} dpl on s.platform_id = dpl.platform_id
-    left join {{ ref('dim_geografia') }} dg on s.dest_geo_id = dg.geo_id
+    left join {{ ref('dim_geografia') }} dg on s.dest_country_code = dg.country_code
 )
 
 select

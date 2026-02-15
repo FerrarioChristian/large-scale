@@ -1,48 +1,56 @@
 {{ config(materialized='view') }}
 
+-- Legge gli acquisti Vinted dal JSON (formato API Vinted)
+-- Il JSON è un array di oggetti { transaction: { ... } } con user_side = 'buyer'
+
 with source as (
-    select * from read_csv_auto('../sources/vinted/purchases.csv')
+    select * from {{ source('raw', 'vinted_purchases') }}
 ),
 
 renamed as (
     select
         -- IDs
-        vt_id::bigint as vinted_transaction_id,
-        transaction_id::bigint as transaction_id,
-        conversation_id::bigint as conversation_id,
-        shipment_id::bigint as shipment_id,
-        seller_id::bigint as seller_vinted_id,
-        buyer_id::bigint as buyer_vinted_id,
+        transaction.id::bigint as transaction_id,
+        transaction.user_msg_thread_id::bigint as conversation_id,
+        transaction.shipment.id::bigint as shipment_id,
+        transaction.seller_id::bigint as seller_vinted_id,
+        transaction.buyer_id::bigint as buyer_vinted_id,
 
         -- Purchase info
-        purchase_id::int as purchase_id,
-        order_number as order_number,
-        purchase_date::timestamp as purchase_date,
-        total_price::decimal(10,2) as total_price,
+        -- Usiamo transaction_id come purchase_id per Vinted
+        transaction.id::bigint as purchase_id,
+        transaction.id::varchar as order_number,
+        transaction.debit_processed_at::timestamp as purchase_date,
+        transaction.offer.price.amount::decimal(10,2) as total_price,
 
         -- Shipping info
-        tracking_code as tracking_code,
-        expected_arrival::date as expected_arrival,
-        actual_arrival::date as actual_arrival,
+        null::varchar as tracking_code,
+        null::date as expected_arrival,
+        case
+            when transaction.shipment.status = 3 then transaction.shipment.status_updated_at::date
+            else null
+        end as actual_arrival,
 
         -- Status
-        purchase_status as purchase_status,
-        purchase_notes as purchase_notes,
+        case
+            when transaction.shipment.status = 3 then 'ARRIVED'
+            when transaction.shipment.status = 2 then 'INCOMING'
+            else 'TO_BE_REGISTERED'
+        end as purchase_status,
+        null::text as purchase_notes,
 
         -- Account info
-        vinted_account_id::bigint as vinted_account_id,
-        vinted_account_email as vinted_account_email,
+        transaction.buyer.id::bigint as vinted_account_id,
+        transaction.buyer.login as vinted_account_username,
 
         -- Platform
-        platform_name as platform_name,
+        'Vinted' as platform_name,
 
-        -- Items (JSON arrays)
-        vinted_items_json as vinted_items_json,
-        purchase_items as purchase_items_json,
+        -- Order items (array di struct)
+        transaction.order.items as order_items,
 
         -- Metadata
-        created_at::timestamp as created_at,
-        updated_at::timestamp as updated_at,
+        transaction.status_updated_at::timestamp as updated_at,
         current_timestamp as loaded_at
     from source
 )

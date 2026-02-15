@@ -35,20 +35,16 @@
 Processo         │ Tempo │ Prodotto │ Piattaf. │ Geograf.
 ─────────────────┼───────┼──────────┼──────────┼─────────
 1. VENDITE       │   X   │    X     │     X    │    X
-2. ACQUISTI      │   X   │    X     │     X    │    X
-3. MAGAZZINO     │   X   │    X     │     -    │    -
-4. RESI          │   X   │    X     │     X    │    -
+2. ACQUISTI      │   X   │    X     │     X    │    -
 ```
 
 **Dimensioni Conformi:**
-- ✅ **Tempo**: Condivisa tra tutti i processi
-- ✅ **Prodotto**: Stessa dimensione per vendite, acquisti, magazzino
+- ✅ **Tempo**: Condivisa tra vendite e acquisti (role-playing in acquisti: data acquisto + data arrivo)
+- ✅ **Prodotto**: Stessa dimensione per vendite e acquisti
 - ✅ **Piattaforma**: Conforme tra vendite e acquisti
-- ⚠️ **Geografia**: Ruolo diverso (destinazione vendita vs origine acquisto)
+- ✅ **Geografia**: Usata solo per destinazione spedizione vendite
 
 **Note:** Il cliente è gestito come degenerate dimension (`customer_id` in FACT_SALES)
-
-**Focus progetto:** Processi 1 e 2 (Vendite e Acquisti)
 
 ---
 
@@ -88,14 +84,15 @@ Sale ID 997: vendita di 2 tastiere
 | **fees** | Importo | ✅ Additiva | Commissioni piattaforma (allocate) |
 | **packaging_cost** | Importo | ✅ Additiva | Costo packaging (allocato) |
 | **shipping_cost** | Importo | ✅ Additiva | Costo spedizione (allocato) |
-| **net_profit** | Derivata | ✅ Additiva | gross - fees - packaging - shipping |
+| **sponsorship_cost** | Importo | ✅ Additiva | Costo sponsorizzazione (allocato) |
+| **net_profit** | Derivata | ✅ Additiva | gross - fees - packaging - sponsorship - shipping |
 | **quantity** | Contatore | ✅ Additiva | Sempre 1 (granularità item) |
 | **days_in_inventory** | Durata | ⚠️ Semi-additiva | Giorni dall'acquisto alla vendita |
 
 **Formule:**
 ```sql
 gross_profit = sale_price - unit_cost
-net_profit = gross_profit - fees - packaging_cost - shipping_cost
+net_profit = gross_profit - fees - packaging_cost - sponsorship_cost - shipping_cost
 days_in_inventory = sale_date - purchase_date
 ```
 
@@ -113,9 +110,9 @@ Attributi della transazione che non giustificano una dimensione separata:
 
 | Attributo | Tipo | Descrizione |
 |-----------|------|-------------|
-| **sale_id** | INTEGER | ID transazione di vendita |
-| **sale_item_id** | INTEGER | ID riga vendita |
-| **customer_id** | INTEGER | ID cliente (degenerate dimension) |
+| **sale_id** | BIGINT | ID transazione di vendita |
+| **sale_item_id** | BIGINT | ID riga vendita |
+| **customer_id** | BIGINT | ID cliente (degenerate dimension) |
 
 #### Albero degli Attributi
 
@@ -155,7 +152,6 @@ Attributi della transazione che non giustificano una dimensione separata:
 | **DIM_TEMPO (arrival)** | Data arrivo | Ruolo: arrival_date (può essere NULL) |
 | **DIM_PRODOTTO** | Prodotto acquistato | Conforme con SALES |
 | **DIM_PIATTAFORMA** | Canale acquisto | Conforme con SALES |
-| **DIM_GEOGRAFIA** | Origine fornitore | Ruolo diverso da SALES |
 
 **Role-Playing Dimension:** DIM_TEMPO usata 2 volte con ruoli diversi
 
@@ -178,9 +174,9 @@ arrival_delay = actual_arrival - expected_arrival
 
 | Attributo | Tipo | Descrizione |
 |-----------|------|-------------|
-| **purchase_id** | INTEGER | ID ordine acquisto |
-| **item_id** | INTEGER | ID item fisico (tracciabilità) |
-| **order_number** | VARCHAR | Numero ordine fornitore |
+| **purchase_id** | BIGINT | ID ordine acquisto |
+| **item_id** | BIGINT | ID item fisico (tracciabilità) |
+| **order_number** | VARCHAR | Numero ordine (= transaction ID) |
 
 #### Attributi Snapshot
 
@@ -292,18 +288,19 @@ Tipo (MARKETPLACE, DIRECT, STORE)
 |------|-----------|
 | **Identificativi** | platform_sk (surrogate), platform_id (natural), platform_name |
 | **Classificazione** | platform_type (MARKETPLACE/DIRECT/STORE) |
-| **Business** | commission_rate |
 
-**Dimensione piccola:** ~5 righe, cambia raramente
+**Dimensione piccola:** ~10 righe, cambia raramente
 
 **Esempio:**
 ```
-platform_sk | platform_id | platform_name | platform_type | commission_rate
-------------|-------------|---------------|---------------|----------------
-1           | 1           | Vinted        | MARKETPLACE   | 0.0500
-2           | 2           | eBay          | MARKETPLACE   | 0.1300
-3           | 3           | Shopify       | STORE         | 0.0290
-4           | 4           | Subito        | DIRECT        | NULL
+platform_sk | platform_id | platform_name    | platform_type
+------------|-------------|------------------|---------------
+1           | 1           | Vinted           | MARKETPLACE
+2           | 2           | CEX              | MARKETPLACE
+3           | 3           | Ebay             | MARKETPLACE
+4           | 4           | Diretto          | DIRECT
+5           | 5           | Weloco           | MARKETPLACE
+6           | 6           | Le Magliettine   | STORE
 ```
 
 ---
@@ -325,7 +322,7 @@ Zona (NAZIONALE, EU, EXTRA_EU)
 
 | Tipo | Attributi |
 |------|-----------|
-| **Identificativi** | geography_sk (surrogate), country_code, geo_id (natural) |
+| **Identificativi** | geography_sk (surrogate), country_code (natural key) |
 | **Geografici** | country_name, city, postal_code |
 | **Classificazione** | shipping_zone (NAZIONALE/EU/EXTRA_EU) |
 
@@ -333,16 +330,17 @@ Zona (NAZIONALE, EU, EXTRA_EU)
 ```
 NAZIONALE: IT
 EU: FR, DE, ES, NL, BE, AT, PT, PL, IE, LU, ...
-EXTRA_EU: US, GB, CH, CA, AU, ...
+EXTRA_EU: US, GB, CH, CA, AU, IL, AR, ...
 ```
 
 **Esempio:**
 ```
 geography_sk | country_code | country_name | city  | shipping_zone
 -------------|--------------|--------------|-------|---------------
-1            | IT           | Italia       | NULL  | NAZIONALE
-2            | FR           | Francia      | Paris | EU
-3            | US           | Stati Uniti  | NULL  | EXTRA_EU
+1            | AT           | Austria      | NULL  | EU
+2            | DE           | Germania     | NULL  | EU
+15           | IT           | Italia       | NULL  | NAZIONALE
+31           | US           | Stati Uniti  | NULL  | EXTRA_EU
 ```
 
 ---
@@ -455,14 +453,15 @@ GROUP BY c.category_name
                          ┌──┤FK platform_sk   │
                          │  │FK geography_sk  │
                          │  │                 │
-                         │  │DD customer_id   │ ◄── Degenerate Dim
-                         │  │DD sale_id       │
+                         │  │DD customer_id (BIGINT)│ ◄── Degenerate Dim
+                         │  │DD sale_id (BIGINT)    │
                          │  │                 │
                          │  │  sale_price     │ ◄── Misure Additive
                          │  │  unit_cost      │
                          │  │  gross_profit   │
                          │  │  net_profit     │
                          │  │  fees           │
+                         │  │  sponsorship_cost│
                          │  │  quantity       │
                          │  │                 │
                          │  │  days_inventory │ ◄── Semi-additiva
@@ -500,11 +499,18 @@ GROUP BY c.category_name
                     ├────────────┤               │
                     │product_sk  ├───────────────┘
                     │platform_sk │
-                    │date_sk     │
+                    │date_sk(×2) │
+                    │            │
+                    │DD purch_id │ ◄── Degenerate Dims
+                    │DD item_id  │
+                    │DD order_num│
                     │            │
                     │unit_price  │ ◄── Misure
                     │days_arrival│
+                    │arr_delay   │
                     └────────────┘
 ```
 
-**Dimensioni Conformi:** Prodotto, Tempo, Piattaforma, Geografia condivise tra SALES e PURCHASES
+> **Nota:** La DIM_GEOGRAFIA non è utilizzata per gli acquisti perché le sorgenti non forniscono il paese del fornitore.
+
+**Dimensioni Conformi:** Prodotto, Tempo, Piattaforma condivise tra SALES e PURCHASES. Geografia usata solo in SALES.

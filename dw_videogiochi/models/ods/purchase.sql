@@ -99,7 +99,6 @@ select
     p.tracking_code,
     p.expected_arrival,
     p.actual_arrival,
-    null as source_geo_id,
     current_timestamp::timestamp as created_at,
     p.updated_at::timestamp as updated_at
 from all_purchases p
