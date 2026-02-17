@@ -225,14 +225,14 @@ models:
             to: ref('dim_geografia')
             to_columns: [geography_sk]
       - name: sale_id
-        data_type: bigint
-        description: "Degenerate dimension - sale transaction ID"
+        data_type: varchar
+        description: "Degenerate dimension - sale transaction ID (hash key)"
       - name: sale_item_id
-        data_type: bigint
-        description: "Source Line ID"
+        data_type: varchar
+        description: "Source Line ID (hash key)"
       - name: customer_id
-        data_type: bigint
-        description: "Degenerate dimension - customer ID"
+        data_type: varchar
+        description: "Degenerate dimension - customer ID (hash key)"
       - name: sale_price
         data_type: decimal(10,2)
         description: "Selling price for this item"
@@ -319,8 +319,8 @@ models:
         tests:
           - not_null
       - name: purchase_id
-        data_type: bigint
-        description: "Degenerate dimension - purchase order ID"
+        data_type: varchar
+        description: "Degenerate dimension - purchase order ID (hash key)"
       - name: item_id
         data_type: bigint
         description: "Degenerate dimension - inventory item ID"

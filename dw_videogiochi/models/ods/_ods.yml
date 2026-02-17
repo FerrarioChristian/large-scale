@@ -84,19 +84,22 @@ models:
         description: "Record creation timestamp"
 
   - name: customer
-    description: "Customer master data"
+    description: "Customer master data - hash key on (platform_name, source_customer_id)"
     config:
       contract:
         enforced: true
     columns:
       - name: customer_id
-        data_type: bigint
-        description: "Primary key"
+        data_type: varchar
+        description: "Surrogate hash key: MD5(platform_name || source_customer_id)"
         constraints:
           - type: primary_key
         tests:
           - unique
           - not_null
+      - name: source_customer_id
+        data_type: bigint
+        description: "Original customer ID from source platform"
       - name: username
         data_type: varchar
         description: "Customer username"
@@ -154,20 +157,23 @@ models:
         description: "Record update timestamp"
 
   - name: purchase
-    description: "Purchase orders from suppliers"
+    description: "Purchase orders from suppliers - hash key on (platform_name, source_purchase_id)"
     config:
       contract:
         enforced: true
       on_schema_change: append_new_columns
     columns:
       - name: purchase_id
-        data_type: bigint
-        description: "Primary key"
+        data_type: varchar
+        description: "Surrogate hash key: MD5(platform_name || source_purchase_id)"
         constraints:
           - type: primary_key
         tests:
           - unique
           - not_null
+      - name: source_purchase_id
+        data_type: bigint
+        description: "Original purchase ID from source platform"
       - name: platform_id
         data_type: integer
         description: "FK to platform"
@@ -213,15 +219,15 @@ models:
     columns:
       - name: item_id
         data_type: bigint
-        description: "Primary key - inventory item ID"
+        description: "Primary key - inventory item ID (from application)"
         constraints:
           - type: primary_key
         tests:
           - unique
           - not_null
       - name: purchase_id
-        data_type: bigint
-        description: "FK to purchase"
+        data_type: varchar
+        description: "FK to purchase (hash key)"
         constraints:
           - type: foreign_key
             to: ref('purchase')
@@ -247,20 +253,23 @@ models:
         description: "Record update timestamp"
 
   - name: sale
-    description: "Sales transactions"
+    description: "Sales transactions - hash key on (platform_name, source_sale_id)"
     config:
       contract:
         enforced: true
       on_schema_change: append_new_columns
     columns:
       - name: sale_id
-        data_type: bigint
-        description: "Primary key"
+        data_type: varchar
+        description: "Surrogate hash key: MD5(platform_name || source_sale_id)"
         constraints:
           - type: primary_key
         tests:
           - unique
           - not_null
+      - name: source_sale_id
+        data_type: bigint
+        description: "Original sale ID from source platform"
       - name: platform_id
         data_type: integer
         description: "FK to platform"
@@ -269,8 +278,8 @@ models:
             to: ref('platform')
             to_columns: [platform_id]
       - name: customer_id
-        data_type: bigint
-        description: "FK to customer"
+        data_type: varchar
+        description: "FK to customer (hash key)"
         constraints:
           - type: foreign_key
             to: ref('customer')
@@ -300,22 +309,22 @@ models:
         description: "Record update timestamp"
 
   - name: sale_item
-    description: "Individual items sold"
+    description: "Individual items sold - hash key on (platform_name, source_sale_id, item_id)"
     config:
       contract:
         enforced: true
     columns:
       - name: sale_item_id
-        data_type: bigint
-        description: "Primary key"
+        data_type: varchar
+        description: "Surrogate hash key: MD5(platform_name || source_sale_id || item_id)"
         constraints:
           - type: primary_key
         tests:
           - unique
           - not_null
       - name: sale_id
-        data_type: bigint
-        description: "FK to sale"
+        data_type: varchar
+        description: "FK to sale (hash key)"
         constraints:
           - type: foreign_key
             to: ref('sale')
@@ -338,22 +347,22 @@ models:
         description: "Record creation timestamp"
 
   - name: shipping
-    description: "Shipping information for sales"
+    description: "Shipping information for sales - hash key on (platform_name, source_shipping_id)"
     config:
       contract:
         enforced: true
     columns:
       - name: shipping_id
-        data_type: bigint
-        description: "Primary key"
+        data_type: varchar
+        description: "Surrogate hash key: MD5(platform_name || source_shipping_id)"
         constraints:
           - type: primary_key
         tests:
           - unique
           - not_null
       - name: sale_id
-        data_type: bigint
-        description: "FK to sale"
+        data_type: varchar
+        description: "FK to sale (hash key)"
         constraints:
           - type: foreign_key
             to: ref('sale')
