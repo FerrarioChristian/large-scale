@@ -64,9 +64,10 @@ Il diagramma seguente mostra le relazioni tra le 11 tabelle dello schema ODS:
        ┌──────▼──────┐           ┌──────▼──────┐
        │  PURCHASE   │           │    SALE     │
        ├─────────────┤           ├─────────────┤
-       │PK purchase_id│          │PK sale_id   │
+       │PK purchase_id│ ◄hash    │PK sale_id   │ ◄hash
+       │   src_purch_id│         │   src_sale_id│
        │FK platform_id│          │FK platform_id│
-       │   order_num │           │FK customer_id├───┐
+       │   order_num │           │FK customer_id├───┐ ◄hash
        │   date      │           │   date      │   │
        │   total     │           │   total     │   │
        │   status    │           │   fees      │   │
@@ -77,8 +78,8 @@ Il diagramma seguente mostra le relazioni tra le 11 tabelle dello schema ODS:
        │PURCHASE_ITEM│           │  SALE_ITEM  │   │
        ├─────────────┤           ├─────────────┤   │
        │PK item_id   │◄──────────│FK item_id   │   │
-       │FK purchase_id│          │PK sale_item_id│  │
-       │FK product_id│           │FK sale_id   │   │
+       │FK purchase_id│ ◄hash    │PK sale_item_id│ ◄hash
+       │FK product_id│           │FK sale_id   │ ◄hash
        │   unit_price│           │   sale_price│   │
        │   status    │           └─────────────┘   │
        └──────┬──────┘                              │
@@ -86,7 +87,8 @@ Il diagramma seguente mostra le relazioni tra le 11 tabelle dello schema ODS:
               │           ┌─────────────┐           │
               │           │  CUSTOMER   │◄──────────┘
               │           ├─────────────┤
-              │           │PK customer_id│
+              │           │PK customer_id│ ◄hash
+              │           │   src_cust_id│
               │           │   username  │
               │           │   email     │
               │           └─────────────┘
@@ -102,9 +104,9 @@ Il diagramma seguente mostra le relazioni tra le 11 tabelle dello schema ODS:
 
        ┌─────────────┐           ┌──────────────┐
        │  SHIPPING   │           │  GEOGRAPHY   │
-       ├─────────────┤           ├──────────────┤
-       │PK shipping_id│          │PK country_code│
-       │FK sale_id   │           │   country_name│
+       ├─────────────┤           ├─────────────┤
+       │PK shipping_id│ ◄hash   │PK country_code│
+       │FK sale_id   │ ◄hash    │   country_name│
        │FK dest_cc   ├──────────►│   city       │
        │   tracking  │           │   zone       │
        │   carrier   │           └──────────────┘
@@ -120,11 +122,59 @@ Il diagramma seguente mostra le relazioni tra le 11 tabelle dello schema ODS:
        │   sell_price│
        │   date      │
        └─────────────┘
+
+       ◄hash = chiave generata con Hash Key (VARCHAR MD5)
 ```
 
 La relazione centrale del diagramma è quella tra **Purchase_item** e **Sale_item**, collegate tramite `item_id`: è questo collegamento che materializza la tracciabilità dell'item fisico attraverso il suo ciclo di vita, dall'acquisto alla vendita.
 
 ## 4.4 Decisioni di modellazione
+
+### Il problema delle collisioni di ID tra sorgenti
+
+Il problema centrale dell'integrazione multi-sorgente riguarda gli **identificativi**: le tabelle `sale`, `purchase`, `customer` e `shipping` sono alimentate da sorgenti diverse (Vinted + eBay per le vendite, Vinted + Manuale per gli acquisti). Ogni sorgente genera i propri ID internamente, e nulla impedisce che una vendita Vinted e una vendita eBay abbiano lo stesso ID numerico (ad esempio, entrambe con `sale_id = 42`). Se entrambe venissero inserite nell'ODS con lo stesso ID, una sovrascrivrebbe l'altra — con risultati catastrofici per l'integrità dei dati.
+
+Per risolvere questo problema è stato adottato l'approccio **Hash Key**, ispirato alla metodologia Data Vault. La chiave primaria di ogni tabella multi-sorgente viene generata come hash deterministico della coppia `(platform_name, source_id)` tramite la funzione `MD5`:
+
+```sql
+sale_id = MD5(platform_name || '-' || source_sale_id)
+-- Esempio: MD5('Vinted-42')  → 'a1b2c3d4...'
+--          MD5('eBay-42')    → 'x9y8z7w6...'  ← completamente diverso
+```
+
+Lo stesso ID numerico (`42`), provenendo da piattaforme diverse, produce hash completamente diversi. La collisione è risolta alla radice.
+
+Sono stati valutati tre approcci alternativi:
+
+| Approccio | Descrizione | Motivazione scelta/scarto |
+|-----------|-------------|---------------------------|
+| **Lookup** | Inserire il padre (sale), recuperare l'ID auto-incrementale, usarlo come FK nel figlio | Richiede sequenzialità rigida: il figlio non può essere processato finché il padre non è nel database. Incompatibile con il modello dbt, dove ogni modello è una query SQL indipendente |
+| **Natural Key temporanea** | Caricare in staging con gli ID originali, poi fare una JOIN per risolvere l'ID surrogato | Più adatto a grossi volumi con tabelle di staging dedicate; aggiunge complessità senza benefici per la scala del progetto |
+| **Hash Key** ✅ | Generare l'ID come hash deterministico di `(platform_name, source_id)` | **Scelto.** Deterministico, lookup-free, idempotente. Ogni modello calcola le proprie FK in autonomia |
+
+Il vantaggio chiave dell'approccio Hash Key è l'**indipendenza tra modelli**: la tabella `sale_item` può calcolare la propria FK verso `sale` applicando la stessa formula hash — `MD5(platform_name || '-' || source_sale_id)` — senza dover interrogare la tabella `sale` per sapere quale ID le è stato assegnato. Questo è particolarmente vantaggioso nel contesto dbt, dove ogni modello è una query SQL autonoma.
+
+La formula hash è incapsulata in una **macro dbt** riutilizzabile (`generate_surrogate_key`), che accetta una lista di campi e produce l'hash MD5 della loro concatenazione:
+
+```sql
+{% macro generate_surrogate_key(field_list) %}
+    md5(coalesce(cast(field1 as varchar), '') || '-' || coalesce(cast(field2 as varchar), ''))
+{% endmacro %}
+```
+
+Le chiavi hash sono di tipo **VARCHAR** (stringa esadecimale di 32 caratteri). Per mantenere la tracciabilità, ogni tabella conserva anche l'ID originale della sorgente in una colonna dedicata (`source_sale_id`, `source_purchase_id`, `source_customer_id`).
+
+Le tabelle interessate da questo pattern sono:
+
+| Tabella | PK (hash) | Input hash | Sorgenti |
+|---------|-----------|------------|----------|
+| `sale` | `sale_id` | `platform_name + source_sale_id` | Vinted, eBay |
+| `sale_item` | `sale_item_id` | `platform_name + source_sale_id + item_id` | Vinted, eBay |
+| `shipping` | `shipping_id` | `platform_name + source_shipping_id` | Vinted, eBay |
+| `customer` | `customer_id` | `platform_name + source_customer_id` | Vinted, eBay |
+| `purchase` | `purchase_id` | `platform_name + source_purchase_id` | Vinted, Manuale |
+
+Le tabelle **non** interessate sono quelle alimentate da una singola sorgente: `product`, `category`, `platform` (da PostgreSQL), `cex_price` (da CEX) e `purchase_item` (il cui `item_id` è un identificativo globale dell'inventario interno, univoco per definizione). La tabella `geography` usa il codice ISO come chiave naturale.
 
 ### Chiave primaria di Geography
 
@@ -133,10 +183,6 @@ La tabella Geography utilizza come chiave primaria il **codice ISO del paese** (
 ### Clienti dalle transazioni
 
 Come accennato, i clienti vengono estratti dalle transazioni di vendita (l'acquirente Vinted e il customer eBay) piuttosto che dalla tabella Customer di PostgreSQL. Questa scelta riflette una realtà operativa: il database gestionale registra i clienti nel momento in cui interagiscono con il sistema, ma il Data Warehouse potrebbe dover analizzare anche transazioni storiche con clienti non ancora presenti nel gestionale. Estrarre i clienti direttamente dalle vendite garantisce completezza.
-
-### Tipi di dato: BIGINT per gli identificativi
-
-Tutti gli identificativi (sale_id, purchase_id, item_id, ecc.) utilizzano il tipo **BIGINT** anziché INTEGER. Questa è una scelta conservativa: anche se i volumi attuali sono contenuti, il tipo BIGINT garantisce compatibilità con identificativi provenienti da sistemi esterni (come gli ID transazione Vinted, che possono essere numeri molto grandi) e previene problemi di overflow futuri.
 
 ### Assenza di source_country_code negli acquisti
 
@@ -152,10 +198,12 @@ Lo schema ODS rispetta la **Terza Forma Normale** (3NF):
 
 ## 4.6 Pattern di integrazione
 
-L'integrazione delle sorgenti nell'ODS segue tre pattern ricorrenti:
+L'integrazione delle sorgenti nell'ODS segue quattro pattern ricorrenti:
 
 **UNION delle sorgenti omologhe.** Le vendite Vinted e le vendite eBay vengono unite nella tabella `sale` tramite UNION ALL, dopo essere state portate alla stessa struttura nel layer di staging. Lo stesso avviene per gli acquisti (Vinted + Manual), gli item venduti, gli item acquistati e le spedizioni. In ogni caso, il riferimento alla piattaforma (`platform_id`) permette di risalire alla sorgente di provenienza.
 
 **Risoluzione delle chiavi esterne.** I dati transazionali arrivano con riferimenti testuali (es. `platform_name = "Vinted"`) che devono essere sostituiti con chiavi esterne numeriche. Questo avviene tramite join con le tabelle anagrafiche: il nome della piattaforma viene sostituito con il `platform_id` corrispondente.
 
-**Costruzione dinamica di tabelle derivate.** Alcune tabelle, come Geography e Customer, non corrispondono a una singola sorgente ma vengono costruite aggregando informazioni da più sorgenti. Geography, ad esempio, raccoglie i codici paese distinti da tutte le spedizioni e li arricchisce con il seed dei codici paese. Customer raccoglie gli identificativi dei clienti da tutte le vendite Vinted ed eBay.
+**Hash Key per la disambiguazione multi-sorgente.** Le tabelle alimentate da più sorgenti utilizzano chiavi hash deterministiche per prevenire collisioni di ID (come descritto nella Sezione 4.4). Ogni modello calcola le proprie FK in autonomia applicando la stessa formula hash, senza dipendere dall'ordine di caricamento o da lookup a runtime. Questo pattern è fondamentale per garantire l'integrità referenziale in un contesto dove i modelli dbt vengono eseguiti come query SQL indipendenti.
+
+**Costruzione dinamica di tabelle derivate.** Alcune tabelle, come Geography e Customer, non corrispondono a una singola sorgente ma vengono costruite aggregando informazioni da più sorgenti. Geography, ad esempio, raccoglie i codici paese distinti da tutte le spedizioni e li arricchisce con il seed dei codici paese. Customer raccoglie gli identificativi dei clienti da tutte le vendite Vinted ed eBay, con hash key che prevengono le collisioni tra piattaforme.

@@ -1,11 +1,11 @@
-platform_sk,platform_id,platform_name,platform_type,commission_rate
-1,1,Vinted,MARKETPLACE,
-2,2,CEX,MARKETPLACE,
-3,3,Ebay,MARKETPLACE,
-4,4,Diretto,DIRECT,
-5,5,Weloco,MARKETPLACE,
-6,6,Le Magliettine,STORE,
-7,7,SkinPort,MARKETPLACE,
-8,8,premiumcdkeys,MARKETPLACE,
-9,9,KEYWRLD,MARKETPLACE,
-10,10,WINCDKEY,MARKETPLACE,
+platform_sk,platform_id,platform_name,platform_type
+1,1,Vinted,MARKETPLACE
+2,2,CEX,MARKETPLACE
+3,3,Ebay,MARKETPLACE
+4,4,Diretto,DIRECT
+5,5,Weloco,MARKETPLACE
+6,6,Le Magliettine,STORE
+7,7,SkinPort,MARKETPLACE
+8,8,premiumcdkeys,MARKETPLACE
+9,9,KEYWRLD,MARKETPLACE
+10,10,WINCDKEY,MARKETPLACE

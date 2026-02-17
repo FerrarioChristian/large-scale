@@ -43,9 +43,9 @@ Lo schema implementato è composto da due stelle che condividono le dimensioni c
      └────────┬─────────┘  │ product_sk        (FK→Prodotto)│
               │            │ platform_sk   (FK→Piattaforma) │
               └────────────│ geography_sk   (FK→Geografia)  │
-                           │ sale_id          (Degenerate)   │
-                           │ sale_item_id     (Degenerate)   │
-                           │ customer_id      (Degenerate)   │
+                           │ sale_id             (Hash Key)  │
+                           │ sale_item_id        (Hash Key)  │
+                           │ customer_id         (Hash Key)  │
                            │ sale_price             (Misura) │
                            │ unit_cost              (Misura) │
                            │ gross_profit           (Misura) │
@@ -83,9 +83,9 @@ Lo schema implementato è composto da due stelle che condividono le dimensioni c
                             │ arrival_date_sk   │
      DIM_PIATTAFORMA ───────│ product_sk        │
                             │ platform_sk       │
-                            │ purchase_id  (Deg)│
-                            │ item_id      (Deg)│
-                            │ order_number (Deg)│
+                            │ purchase_id (Hash Key)│
+                            │ item_id      (BigInt) │
+                            │ order_number (Degenerate)│
                             │ unit_price        │
                             │ quantity          │
                             │ days_to_arrival   │
@@ -142,6 +142,8 @@ La dimensione geografica contiene i paesi di destinazione delle spedizioni (~30 
 
 La fact table delle vendite è la tabella più ricca dello schema, con 4 chiavi esterne verso le dimensioni, 3 degenerate dimensions e 10 misure.
 
+> **Nota implementativa:** Le tre degenerate dimensions (`sale_id`, `sale_item_id`, `customer_id`) sono implementate come **Hash Key (VARCHAR)**, ereditando la struttura definita nell'ODS per garantire l'univocità tra le diverse sorgenti (Vinted ed eBay).
+
 Il processo di costruzione di ogni riga è concettualmente il seguente:
 
 1. Si parte da una riga `sale_item` dell'ODS (un item venduto).
@@ -171,7 +173,7 @@ Per sintetizzare le differenze tra i due layer, è utile un confronto diretto:
 |---------|---------------|----------------|
 | **Schema** | Terza Forma Normale (3NF) | Star Schema (denormalizzato) |
 | **Tabelle** | 11 | 6 (4 dimensioni + 2 fatti) |
-| **Chiavi** | Naturali (from sorgenti) | Surrogate (generate) |
+| **Chiavi** | Hash MD5 (Multi-sorgente) + Naturali | Surrogate (generate) |
 | **Ridondanza** | Assente (normalizzato) | Presente (denormalizzato) |
 | **Join per query tipo** | 4–6 tabelle | 2–4 tabelle |
 | **Ottimizzazione** | Integrità dei dati | Performance delle query |

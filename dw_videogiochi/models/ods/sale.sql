@@ -18,8 +18,8 @@ with last_update as (
 
 vinted_sales as (
     select
-        sale_id,
-        customer_id,
+        sale_id as source_sale_id,
+        customer_id as source_customer_id,
         sale_date,
         sale_price as total_amount,
         fees,
@@ -35,8 +35,8 @@ vinted_sales as (
 
 ebay_sales as (
     select
-        sale_id,
-        customer_id,
+        sale_id as source_sale_id,
+        customer_id as source_customer_id,
         sale_date,
         sale_price as total_amount,
         fees,
@@ -57,9 +57,10 @@ all_sales as (
 )
 
 select
-    s.sale_id,
+    {{ generate_surrogate_key(['s.platform_name', 's.source_sale_id']) }} as sale_id,
+    s.source_sale_id,
     pl.platform_id,
-    s.customer_id,
+    {{ generate_surrogate_key(['s.platform_name', 's.source_customer_id']) }} as customer_id,
     s.sale_date,
     s.total_amount,
     s.fees,

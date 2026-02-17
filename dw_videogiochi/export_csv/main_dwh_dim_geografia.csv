@@ -1,48 +1,36 @@
-geography_sk,geo_id,country_code,country_name,city,postal_code,shipping_zone
-1,55951372,NL,Paesi Bassi,,,EU
-2,74309504,Qatar,Qatar,,,EXTRA_EU
-3,74349160,Stati uniti,Stati uniti,,,EXTRA_EU
-4,93027750,AT,Austria,,,EU
-5,395234438,Stati Uniti,Stati Uniti,,,EXTRA_EU
-6,398012989,IE,Irlanda,,,EU
-7,399330659,Regno Unito,Regno Unito,,,EXTRA_EU
-8,413446685,Croazia,Croazia,,,EXTRA_EU
-9,523133082,Libano,Libano,,,EXTRA_EU
-10,617843788,Finlandia,Finlandia,,,EXTRA_EU
-11,622105683,Puerto Rico,Puerto Rico,,,EXTRA_EU
-12,642941000,Danimarca,Danimarca,,,EXTRA_EU
-13,678563188,ES,Spagna,,,EU
-14,719975616,Slovenia,Slovenia,,,EXTRA_EU
-15,752336437,Bosnia Erzegovina,Bosnia Erzegovina,,,EXTRA_EU
-16,755021906,italia,italia,,,EXTRA_EU
-17,776585018,Spagna,Spagna,,,EXTRA_EU
-18,858880222,Cipro,Cipro,,,EXTRA_EU
-19,896470292,FR,Francia,,,EU
-20,900653348,Svizzera,Svizzera,,,EXTRA_EU
-21,915562848,Germania,Germania,,,EXTRA_EU
-22,1015838784,PT,Portogallo,,,EU
-23,1020162898,Arabia Saudita,Arabia Saudita,,,EXTRA_EU
-24,1064028161,IL,IL,,,EXTRA_EU
-25,1066988445,Repubblica Ceca,Repubblica Ceca,,,EXTRA_EU
-26,1200796392,Bulgaria,Bulgaria,,,EXTRA_EU
-27,1222399038,Portogallo,Portogallo,,,EXTRA_EU
-28,1236255919,Italia,Italia,,,EXTRA_EU
-29,1249011353,Sudafrica,Sudafrica,,,EXTRA_EU
-30,1313320878,Argentina,Argentina,,,EXTRA_EU
-31,1343270194,Polonia,Polonia,,,EXTRA_EU
-32,1378759835,BE,Belgio,,,EU
-33,1446711118,Irlanda,Irlanda,,,EXTRA_EU
-34,1492383261,Svezia,Svezia,,,EXTRA_EU
-35,1495159406,Romania,Romania,,,EXTRA_EU
-36,1497446911,Israele,Israele,,,EXTRA_EU
-37,1523968969,Austria,Austria,,,EXTRA_EU
-38,1537301646,Messico,Messico,,,EXTRA_EU
-39,1561952417,Malta,Malta,,,EXTRA_EU
-40,1598255370,Ungheria,Ungheria,,,EXTRA_EU
-41,1629178784,DE,Germania,,,EU
-42,1642747066,Grecia,Grecia,,,EXTRA_EU
-43,1668018810,Francia,Francia,,,EXTRA_EU
-44,1762184042,Corea Del Sud,Corea Del Sud,,,EXTRA_EU
-45,1943136348,IT,Italia,,,NAZIONALE
-46,2069674223,Canada,Canada,,,EXTRA_EU
--1,-1,NA,Unknown,Unknown,Unknown,Unknown
+geography_sk,country_code,country_name,city,postal_code,shipping_zone
+1,AR,Argentina,,,EXTRA_EU
+2,AT,Austria,,,EU
+3,BA,Bosnia Erzegovina,,,EXTRA_EU
+4,BG,Bulgaria,,,EU
+5,CA,Canada,,,EXTRA_EU
+6,CH,Svizzera,,,EXTRA_EU
+7,CY,Cipro,,,EU
+8,CZ,Repubblica Ceca,,,EU
+9,DE,Germania,,,EU
+10,DK,Danimarca,,,EU
+11,ES,Spagna,,,EU
+12,FI,Finlandia,,,EU
+13,FR,Francia,,,EU
+14,GB,Regno Unito,,,EXTRA_EU
+15,GR,Grecia,,,EU
+16,HR,Croazia,,,EU
+17,HU,Ungheria,,,EU
+18,IE,Irlanda,,,EU
+19,IL,Israele,,,EXTRA_EU
+20,IT,Italia,,,NAZIONALE
+21,KR,Corea Del Sud,,,EXTRA_EU
+22,LB,Libano,,,EXTRA_EU
+23,MT,Malta,,,EU
+24,MX,Messico,,,EXTRA_EU
+25,PL,Polonia,,,EU
+26,PR,Puerto Rico,,,EXTRA_EU
+27,PT,Portogallo,,,EU
+28,QA,Qatar,,,EXTRA_EU
+29,RO,Romania,,,EU
+30,SA,Arabia Saudita,,,EXTRA_EU
+31,SE,Svezia,,,EU
+32,SI,Slovenia,,,EU
+33,US,Stati Uniti,,,EXTRA_EU
+34,ZA,Sudafrica,,,EXTRA_EU
+-1,NA,Unknown,Unknown,Unknown,Unknown
