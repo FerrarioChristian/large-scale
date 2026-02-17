@@ -67,9 +67,10 @@ Il database PostgreSQL del sistema gestionale contiene le **anagrafiche** dell'a
 - **Platform**: l'elenco delle piattaforme di compravendita, con il tipo (MARKETPLACE, DIRECT, STORE).
 - **Category**: le categorie merceologiche (Videogiochi, Controller, Console, Tastiere, ecc.).
 - **ProductModel**: l'anagrafica dei prodotti, con il collegamento alla categoria e l'eventuale codice a barre CEX.
-- **Customer**: i clienti, con username, email e telefono.
 
 Queste tabelle fungono da **master data**: sono la fonte di verità per le anagrafiche e vengono utilizzate nel layer ODS per risolvere le chiavi esterne delle transazioni.
+
+Per quanto riguarda i **clienti**, questi non vengono letti da PostgreSQL ma sono **estratti direttamente dalle transazioni di vendita**: il buyer delle vendite Vinted e il customer delle vendite eBay vengono raccolti e deduplicati nel layer ODS. Questa scelta garantisce che il Data Warehouse contenga tutti i clienti effettivamente coinvolti nelle transazioni, anche quelli che potrebbero non essere ancora presenti nel database operativo.
 
 ### 2.3.2 CEX (CSV)
 
