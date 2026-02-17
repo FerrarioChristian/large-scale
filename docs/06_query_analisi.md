@@ -668,7 +668,7 @@ Usato pervasivamente per robustezza.
 
 **Opzione 1: DuckDB CLI**
 ```bash
-cd /Users/ferra/Developing/ids-group/warehouse/dw_videogiochi
+cd /Users/ferra/Developing/ids-group/warehouse/dw_negozio
 duckdb warehouse.duckdb < analyses/sample_queries_pure.sql
 ```
 

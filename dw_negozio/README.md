@@ -9,7 +9,7 @@ pip install -r requirements.txt
 ### 2. Esegue dbt
 
 ```bash
-cd warehouse/dw_videogiochi
+cd warehouse/dw_negozio
 
 # Carica seed (country_codes)
 dbt seed

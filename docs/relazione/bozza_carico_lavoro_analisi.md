@@ -29,6 +29,9 @@ Essendo un'attività multi-canale, è fondamentale confrontare le performance de
 **Stagionalità e Trend**
 Infine, il sistema deve supportare analisi temporali per identificare trend stagionali (es. picchi natalizi) e pianificare gli approvvigionamenti in anticipo, confrontando le performance dell'anno corrente con quelle degli anni precedenti (Year-over-Year).
 
+**Benchmarking Competitivo (CEX)**
+Un requisito strategico avanzato è la capacità di confrontare i propri prezzi di vendita con quelli di mercato. Utilizzando i listini di CEX (principale catena di riferimento per l'usato) come benchmark, il sistema deve poter calcolare lo scostamento percentuale tra il prezzo effettivamente applicato e il "prezzo di mercato" corrente. Questo permette di identificare sia le opportunità di arbitraggio (prodotti acquistati nettamente sotto il valore di mercato) sia eventuali strategie di pricing non competitive che rallentano le vendite.
+
 ## Query Rappresentative
 
 Per validare la completezza del modello durante la fase di design, sono state formulate alcune "domande tipo" che il Data Warehouse deve essere in grado di risolvere in modo diretto ed efficiente:
@@ -37,3 +40,4 @@ Per validare la completezza del modello durante la fase di design, sono state fo
 *   "Qual è la giacenza media attuale dei prodotti divisi per categoria, e come si confronta con quella dell'anno scorso?"
 *   "Quanto incidono le commissioni di vendita sul fatturato totale di Vinted rispetto a quelle di eBay?"
 *   "Qual è il segmento di prodotti con il più alto tasso di invenduto negli ultimi 6 mesi?"
+*   "Qual è lo scostamento medio percentuale tra i nostri prezzi di vendita e il prezzo di listino CEX per la categoria 'PS5 Software' nell'ultimo mese?"

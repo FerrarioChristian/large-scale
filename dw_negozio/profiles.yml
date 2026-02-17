@@ -1,4 +1,4 @@
-dw_videogiochi:
+dw_negozio:
   target: dev
   outputs:
     dev:

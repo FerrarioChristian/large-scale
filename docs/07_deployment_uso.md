@@ -19,7 +19,7 @@
 ```bash
 cd /Users/ferra/Developing/ids-group
 git clone <repository-url> warehouse
-cd warehouse/dw_videogiochi
+cd warehouse/dw_negozio
 ```
 
 **Step 2: Creare ambiente virtuale Python**
@@ -83,7 +83,7 @@ Se la connessione fallisce, verificare:
 
  2. DBT SEED (Carica Dati Statici)
     ↓
-    cd ../dw_videogiochi
+    cd ../dw_negozio
     dbt seed
     ↓
     Output: main_seeds.country_codes
@@ -142,7 +142,7 @@ ls -lh ../sources/manual/
 
 **Step 2: Carica seeds**
 ```bash
-cd ../dw_videogiochi
+cd ../dw_negozio
 dbt seed
 ```
 
@@ -285,7 +285,7 @@ cd /Users/ferra/Developing/ids-group/warehouse/scripts
 ./export_manual.sh
 
 # 2. Riesegui dbt (ricostruisce tutto)
-cd ../dw_videogiochi
+cd ../dw_negozio
 dbt run --full-refresh
 
 # 3. Verifica
@@ -738,7 +738,7 @@ LOG_FILE="/path/to/logs/dw_refresh_$(date +%Y%m%d).log"
     ./export_manual.sh
 
     # 2. Esegui dbt
-    cd ../dw_videogiochi
+    cd ../dw_negozio
     source venv/bin/activate
     dbt run --select +fact_*
     dbt test

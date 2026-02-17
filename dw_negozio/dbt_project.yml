@@ -1,8 +1,8 @@
-name: 'dw_videogiochi'
+name: 'dw_negozio'
 version: '1.0.0'
 config-version: 2
 
-profile: 'dw_videogiochi'
+profile: 'dw_negozio'
 
 model-paths: ["models"]
 analysis-paths: ["analyses"]
@@ -16,7 +16,7 @@ clean-targets:
   - "dbt_packages"
 
 models:
-  dw_videogiochi:
+  dw_negozio:
     staging:
       +materialized: view
       +schema: staging
@@ -30,7 +30,7 @@ models:
       +on_schema_change: append_new_columns
 
 seeds:
-  dw_videogiochi:
+  dw_negozio:
     +schema: seeds
 
 vars:

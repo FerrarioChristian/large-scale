@@ -11,7 +11,7 @@ Query con sintassi dbt (Jinja). Per usarle:
 dbt compile
 
 # Le query compilate si trovano in:
-# target/compiled/dw_videogiochi/analyses/sample_queries.sql
+# target/compiled/dw_negozio/analyses/sample_queries.sql
 ```
 
 ### `sample_queries_pure.sql` ⭐
@@ -23,10 +23,10 @@ Query SQL pure eseguibili **direttamente** in DuckDB senza compilazione.
 
 ```bash
 # Connettiti al database
-duckdb warehouse/dw_videogiochi/warehouse.duckdb
+duckdb warehouse/dw_negozio/warehouse.duckdb
 
 # Esegui una query specifica
-.read warehouse/dw_videogiochi/analyses/sample_queries_pure.sql
+.read warehouse/dw_negozio/analyses/sample_queries_pure.sql
 ```
 
 ### Opzione 2: Copia-incolla nella UI
@@ -77,7 +77,7 @@ print(result)
 Prima di eseguire le query, assicurati di aver popolato il DW:
 
 ```bash
-cd warehouse/dw_videogiochi
+cd warehouse/dw_negozio
 dbt seed  # Carica i seed
 dbt run   # Popola tutte le tabelle
 ```
