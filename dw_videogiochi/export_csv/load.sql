@@ -5,7 +5,7 @@ COPY main_dwh.dim_tempo FROM '/Users/ferra/Developing/ids-group/warehouse/dw_vid
 COPY main_dwh.last_execution_times FROM '/Users/ferra/Developing/ids-group/warehouse/dw_videogiochi/export_csv/main_dwh_last_execution_times.csv' (FORMAT 'csv', quote '"', header 1, DELIMITER ',');
 COPY main_ods.category FROM '/Users/ferra/Developing/ids-group/warehouse/dw_videogiochi/export_csv/main_ods_category.csv' (FORMAT 'csv', force_not_null 'category_id', quote '"', header 1, DELIMITER ',');
 COPY main_ods.customer FROM '/Users/ferra/Developing/ids-group/warehouse/dw_videogiochi/export_csv/main_ods_customer.csv' (FORMAT 'csv', force_not_null 'customer_id', quote '"', header 1, DELIMITER ',');
-COPY main_ods.geography FROM '/Users/ferra/Developing/ids-group/warehouse/dw_videogiochi/export_csv/main_ods_geography.csv' (FORMAT 'csv', force_not_null 'geo_id', quote '"', header 1, DELIMITER ',');
+COPY main_ods.geography FROM '/Users/ferra/Developing/ids-group/warehouse/dw_videogiochi/export_csv/main_ods_geography.csv' (FORMAT 'csv', force_not_null 'country_code', quote '"', header 1, DELIMITER ',');
 COPY main_ods.platform FROM '/Users/ferra/Developing/ids-group/warehouse/dw_videogiochi/export_csv/main_ods_platform.csv' (FORMAT 'csv', force_not_null 'platform_id', quote '"', header 1, DELIMITER ',');
 COPY main_seeds.country_codes FROM '/Users/ferra/Developing/ids-group/warehouse/dw_videogiochi/export_csv/main_seeds_country_codes.csv' (FORMAT 'csv', quote '"', header 1, DELIMITER ',');
 COPY main_dwh.fact_purchases FROM '/Users/ferra/Developing/ids-group/warehouse/dw_videogiochi/export_csv/main_dwh_fact_purchases.csv' (FORMAT 'csv', force_not_null 'purchase_line_sk', quote '"', header 1, DELIMITER ',');

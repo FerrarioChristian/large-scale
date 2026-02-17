@@ -17,10 +17,6 @@ models:
         description: "Total sale price in EUR"
       - name: customer_id
         description: "Foreign key to customer"
-        tests:
-          - relationships:
-              to: ref('stg_customers')
-              field: customer_id
 
   - name: stg_vinted_purchases
     description: "Staging model for Vinted purchase transactions"
@@ -146,19 +142,7 @@ models:
           - unique
           - not_null
 
-  - name: stg_customers
-    description: "Staging model for customers from PostgreSQL"
-    columns:
-      - name: customer_id
-        description: "Primary key"
-        tests:
-          - unique
-          - not_null
-      - name: username
-        description: "Customer username"
-        tests:
-          - unique
-          - not_null
+
 
   - name: stg_product_models
     description: "Staging model for product models from PostgreSQL"

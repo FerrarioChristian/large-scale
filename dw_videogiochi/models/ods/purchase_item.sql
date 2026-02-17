@@ -6,25 +6,28 @@
 with vinted_items as (
     select
         product_item_id as item_id,
-        purchase_id,
+        purchase_id as source_purchase_id,
         product_model_id as product_id,
         unit_price,
         item_status as status,
-        item_created_at as created_at
+        item_created_at as created_at,
+        'Vinted' as platform_name
     from {{ ref('stg_vinted_purchase_items') }}
     where product_item_id is not null
 ),
 
 manual_items as (
     select
-        product_item_id as item_id,
-        purchase_id,
-        product_model_id as product_id,
-        unit_price,
-        item_status as status,
-        created_at
-    from {{ ref('stg_manual_purchase_items') }}
-    where product_item_id is not null
+        mi.product_item_id as item_id,
+        mi.purchase_id as source_purchase_id,
+        mi.product_model_id as product_id,
+        mi.unit_price,
+        mi.item_status as status,
+        mi.created_at,
+        mp.platform_name
+    from {{ ref('stg_manual_purchase_items') }} mi
+    join {{ ref('stg_manual_purchases') }} mp on mi.purchase_id = mp.purchase_id
+    where mi.product_item_id is not null
 ),
 
 all_items as (
@@ -35,7 +38,7 @@ all_items as (
 
 select
     i.item_id,
-    i.purchase_id,
+    {{ generate_surrogate_key(['i.platform_name', 'i.source_purchase_id']) }} as purchase_id,
     i.product_id,
     i.unit_price,
     coalesce(i.status, 'INCOMING') as status,
