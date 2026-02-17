@@ -1,8 +1,3 @@
 # dbt adapter for DuckDB
 dbt-duckdb>=1.7.0
-
-# Additional dependencies for data processing
-# (dbt-duckdb will automatically install dbt-core and duckdb)
-
-# Optional: for better CLI experience
 click>=8.0.0
